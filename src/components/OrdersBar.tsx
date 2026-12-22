@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Order } from '../types';
+import type { Order, Want } from '../types';
 import { originOf, useGame } from '../hooks/useGame';
 import { CHARS } from '../data/characters';
 import { rotate } from '../data/quotes';
-import { CHAINS } from '../data/items';
+import { CHAINS, chainStyle } from '../data/items';
 import { matchOrder } from '../utils/engine';
 import { cellPoint } from '../utils/motion';
 import { Portrait } from './icons/Portraits';
@@ -14,7 +14,7 @@ import { CheckIcon, ClueStarIcon, CoinIcon } from './icons/UiIcons';
 const FAREWELL_MS = 950;
 const ITEM_FLIGHT = 460;
 
-export function OrdersBar() {
+export function OrdersBar({ onRecipe }: { onRecipe: (want: Want) => void }) {
   const { state, dispatch, say, launch } = useGame();
   // Card appena consegnate, per posizione: solo scena, la partita è già aggiornata
   const [leaving, setLeaving] = useState<Record<number, Order>>({});
@@ -66,12 +66,12 @@ export function OrdersBar() {
               {o.wants.map((w, i) => {
                 const ok = !!gone || cells[i] >= 0;
                 return (
-                  <div key={i} className={`want${ok ? ' ok' : ''}`} role="img"
-                    aria-label={`${CHAINS[w.chain].items[w.level - 1].name}, livello ${w.level}${ok ? ', pronto' : ''}`}>
+                  <button key={i} className={`want${ok ? ' ok' : ''}`} style={chainStyle(w.chain)} disabled={!!gone} onClick={() => onRecipe(w)}
+                    aria-haspopup="dialog" aria-label={`${CHAINS[w.chain].items[w.level - 1].name}, livello ${w.level}${ok ? ', pronto' : ''}. Mostra come si ottiene`}>
                     <PieceIcon chain={w.chain} level={w.level} />
                     <small>Lv.{w.level}</small>
-                    {ok && <span className="check"><CheckIcon /></span>}
-                  </div>
+                    {ok ? <span className="check"><CheckIcon /></span> : <span className="ask" aria-hidden="true">?</span>}
+                  </button>
                 );
               })}
               {ready && (

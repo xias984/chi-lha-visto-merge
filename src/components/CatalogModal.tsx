@@ -8,7 +8,7 @@ import { PieceIcon } from './icons/PieceIcon';
 const RULES: [string, string][] = [
   ['Genera', 'Tocca un generatore per selezionarlo e toccalo di nuovo per creare un oggetto. Costa 1 Energia.'],
   ['Fondi', 'Trascina un oggetto su uno identico, oppure toccali uno dopo l’altro: diventano un oggetto di livello superiore.'],
-  ['Consegna', 'Gli oggetti richiesti hanno il bordo dorato. Quando un ordine è pronto premi «Consegna!» per avere Monete e Stelle.'],
+  ['Consegna', 'Gli oggetti richiesti hanno il bordo dorato. Tocca una richiesta per vedere come si ottiene. Quando un ordine è pronto premi «Consegna!» per avere Monete e Stelle.'],
   ['Tieni il ritmo', 'Merge ravvicinati fanno partire la combo: dal terzo in poi ogni merge regala qualche Moneta.'],
   ['Segnalazione Flash!', 'Ogni tanto appare una bolla dorata: toccala entro 15 secondi per avere Energia o un oggetto.'],
   ['Share della Puntata', 'Ogni 4 ordini consegnati arriva la Busta della Regia, con Energia e Monete.'],

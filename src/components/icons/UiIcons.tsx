@@ -56,6 +56,12 @@ export const LockIcon = () => (
 export const CheckIcon = () => (
   <Svg><circle cx="16" cy="16" r="13" fill={g('green')} {...O} /><path d="m9.5 16.5 4.5 4.5 8.5-9.5" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></Svg>
 );
+export const ArrowIcon = () => (
+  <Svg vb="0 0 16 16"><path d="M2 8h10M8 3.5 12.5 8 8 12.5" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" /></Svg>
+);
+export const InfoIcon = () => (
+  <Svg vb="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor" stroke="#fff" strokeWidth="1.6" /><path d="M8 7.6v3.6" stroke="#fff" strokeWidth="2.1" strokeLinecap="round" /><circle cx="8" cy="4.7" r="1.25" fill="#fff" /></Svg>
+);
 export const PhoneIcon = () => (
   <Svg vb="0 0 64 64"><path d="M14 12q5-5 9 0l5 7q2 4-2 7l-3 2q3 8 11 12l3-3q3-3 7-1l7 5q5 4 0 9-6 7-16 4Q15 47 10 27q-2-9 4-15z" fill={g('coral')} {...O} /><g fill="none" stroke="#ffd873" strokeWidth="4" strokeLinecap="round"><path d="M38 20q6 2 7 8" /><path d="M39 10q14 2 16 17" /></g></Svg>
 );

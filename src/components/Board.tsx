@@ -1,16 +1,16 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import type { Piece } from '../types';
+import type { ChainId, Piece } from '../types';
 import { FLASH_MS, useBoardFx, useGame, type BoardFx, type Flash } from '../hooks/useGame';
 import { useBoardDrag } from '../hooks/useBoardDrag';
 import { useStable } from '../hooks/useStable';
-import { CHAINS } from '../data/items';
+import { CHAINS, chainStyle } from '../data/items';
 import { COLS, ROWS, canMerge, findPair, wantKey, type DropKind } from '../utils/engine';
 import { playPiece } from '../utils/motion';
 import { PieceIcon } from './icons/PieceIcon';
 import { EnergyIcon, FlashTvIcon } from './icons/UiIcons';
 
-interface Props { selected: number; onTap: (i: number) => void; onDrop: (from: number, to: number) => void }
+interface Props { selected: number; /** Catena da evidenziare: generatore e pezzi liberi */ guide: ChainId | null; onTap: (i: number) => void; onDrop: (from: number, to: number) => void }
 
 const HINT_MS = 4500;
 
@@ -47,7 +47,7 @@ const PieceView = memo(function PieceView({ piece, wanted, fx, hint, index }: Pi
 
   const cls = ['piece'];
   let style: CSSProperties | undefined;
-  if (piece.kind === 'gen') cls.push('gen');
+  if (piece.kind === 'gen') { cls.push('gen'); style = chainStyle(piece.chain); }
   if (piece.sealed) cls.push('sealed');
   if (wanted) cls.push('wanted');
   if (hint >= 0) {
@@ -84,21 +84,23 @@ interface CellProps {
   over: DropKind | null;
   wanted: boolean;
   hint: number;
+  guided: boolean;
   fx?: BoardFx;
   onTap: (i: number) => void;
 }
 
-const BoardCell = memo(function BoardCell({ index, piece, selected, lit, match, lifted, over, wanted, hint, fx, onTap }: CellProps) {
+const BoardCell = memo(function BoardCell({ index, piece, selected, lit, match, lifted, over, wanted, hint, guided, fx, onTap }: CellProps) {
   const cls = ['cell'];
   if ((index + rowOf(index)) % 2) cls.push('alt');
   if (lit) cls.push('selected');
   if (match) cls.push('match');
   if (lifted) cls.push('lifted');
   if (over) cls.push(`over-${over}`);
+  if (guided && piece) cls.push(piece.kind === 'gen' ? 'guide-gen' : 'guide-item');
   // La cella è un contesto di sovrapposizione: chi si anima deve stare sopra le vicine
   if (fx || hint >= 0) cls.push('busy');
   return (
-    <div className={cls.join(' ')} data-cell={index} role="button" tabIndex={0} aria-label={labelOf(piece, index)} aria-pressed={selected}
+    <div className={cls.join(' ')} style={guided && piece ? chainStyle(piece.chain) : undefined} data-cell={index} role="button" tabIndex={0} aria-label={labelOf(piece, index)} aria-pressed={selected}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(index); } }}>
       {piece && <PieceView key={piece.id} piece={piece} wanted={wanted} fx={fx} hint={hint} index={index} />}
     </div>
@@ -137,7 +139,7 @@ function FlashBubble({ flash, onPop }: { flash: Flash; onPop: () => void }) {
   );
 }
 
-export function Board({ selected, onTap, onDrop }: Props) {
+export function Board({ selected, guide, onTap, onDrop }: Props) {
   const { state } = useGame();
   const { fx, flash, popFlash } = useBoardFx();
   const { board, orders } = state;
@@ -155,10 +157,10 @@ export function Board({ selected, onTap, onDrop }: Props) {
   const dragging = drag !== null;
   useEffect(() => {
     setHint(null);
-    if (dragging) return;
+    if (dragging || guide) return;
     const t = setTimeout(() => setHint(findPair(board, wanted)), HINT_MS);
     return () => clearTimeout(t);
-  }, [board, wanted, selected, dragging, touches]);
+  }, [board, wanted, selected, dragging, touches, guide]);
 
   return (
     <div className="board-wrap">
@@ -174,6 +176,7 @@ export function Board({ selected, onTap, onDrop }: Props) {
               over={drag && drag.over === i && drag.from !== i ? drag.kind : null}
               wanted={!!p && !p.sealed && p.kind === 'item' && wanted.has(wantKey(p))}
               hint={hint ? (hint[0] === i ? hint[1] : hint[1] === i ? hint[0] : -1) : -1}
+              guided={!!guide && p?.chain === guide && (p.kind === 'gen' || !p.sealed)}
               fx={fxAt.get(i)}
               onTap={tap} />
           ))}

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { ChainId } from '../types';
 
 export interface ItemInfo {
@@ -8,7 +9,12 @@ export interface ChainInfo {
   id: ChainId;
   name: string;
   generator: ItemInfo;
+  /** Accento della catena: leggibile sia come testo su chiaro sia sotto testo bianco */
   color: string;
+  /** Versione chiarissima, per gli sfondi */
+  tint: string;
+  /** Versione intermedia, per aure e bagliori */
+  glow: string;
   items: ItemInfo[];
 }
 
@@ -19,7 +25,7 @@ export const CHAINS: Record<ChainId, ChainInfo> = {
   caffe: {
     id: 'caffe',
     name: 'Caffè & Diretta',
-    color: '#c9773b',
+    color: '#a84f14', tint: '#ffe9d6', glow: '#ffa45c',
     generator: { name: 'Macchina del Caffè', desc: 'Il vero motore della redazione.' },
     items: [
       { name: 'Cialda', desc: 'Piccola, tonda, indispensabile.' },
@@ -33,7 +39,7 @@ export const CHAINS: Record<ChainId, ChainInfo> = {
   fascicoli: {
     id: 'fascicoli',
     name: 'Fascicoli & Indizi',
-    color: '#e0a92e',
+    color: '#7446b0', tint: '#f0e6ff', glow: '#b994f0',
     generator: { name: 'Archivio Fascicoli', desc: 'Il terzo cassetto si apre solo a calci.' },
     items: [
       { name: 'Appunto', desc: 'Scritto a mano. Forse in italiano.' },
@@ -47,7 +53,7 @@ export const CHAINS: Record<ChainId, ChainInfo> = {
   centralino: {
     id: 'centralino',
     name: 'Centralino & Segnalazioni',
-    color: '#ef6a5b',
+    color: '#c62a50', tint: '#ffe3e8', glow: '#ff8fa6',
     generator: { name: 'Centralino in Diretta', desc: 'Squilla sempre. Soprattutto a pranzo.' },
     items: [
       { name: 'Post-it', desc: '«Richiamare Gino». Di nuovo.' },
@@ -61,7 +67,7 @@ export const CHAINS: Record<ChainId, ChainInfo> = {
   tv: {
     id: 'tv',
     name: 'Attrezzatura TV',
-    color: '#2aa9a4',
+    color: '#0d7670', tint: '#d9f6f1', glow: '#5fdccf',
     generator: { name: 'Kit dell’Inviato', desc: 'Dentro: tutto, tranne l’ombrello.' },
     items: [
       { name: 'Microfono', desc: 'Prova, prova, uno, due, tre.' },
@@ -73,6 +79,10 @@ export const CHAINS: Record<ChainId, ChainInfo> = {
     ],
   },
 };
+
+/** Variabili CSS con l'accento della catena */
+export const chainStyle = (id: ChainId) =>
+  ({ '--chain': CHAINS[id].color, '--chain-tint': CHAINS[id].tint, '--chain-glow': CHAINS[id].glow }) as CSSProperties;
 
 /** Valore di vendita per livello (indice = livello). Il livello 1 non si vende. */
 export const SELL_VALUE = [0, 0, 1, 1, 3, 7, 15];

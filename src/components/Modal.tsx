@@ -1,8 +1,8 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 
-interface Props { title: string; onClose: () => void; children: ReactNode }
+interface Props { title: string; onClose: () => void; children: ReactNode; className?: string; style?: CSSProperties }
 
-export function Modal({ title, onClose, children }: Props) {
+export function Modal({ title, onClose, children, className, style }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   useEffect(() => { closeRef.current = onClose; });
@@ -17,7 +17,7 @@ export function Modal({ title, onClose, children }: Props) {
     };
   }, []);
   return (
-    <div className="modal-back" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={`modal-back${className ? ` ${className}` : ''}`} style={style} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={box}>
         <header className="modal-head">
           <h2>{title}</h2>
