@@ -1,0 +1,18 @@
+{
+  "name": "Chi l'ha Visto? – Redazione Merge",
+  "short_name": "Redazione Merge",
+  "description": "Un merge game cartoon ambientato nella redazione più curiosa della TV.",
+  "lang": "it",
+  "id": "/chi-lha-visto-merge/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#14204a",
+  "theme_color": "#14204a",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

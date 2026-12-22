@@ -1,0 +1,86 @@
+export type ChainId = 'caffe' | 'fascicoli' | 'centralino' | 'tv';
+export type CharId = 'federica' | 'marco' | 'paola' | 'beppe' | 'gino';
+export type Mood = 'neutral' | 'happy' | 'surprised' | 'suspicious';
+export type Style = 'intuito' | 'ironia';
+export type StudioId = 'scrivania' | 'schermo' | 'bacheca' | 'centralino' | 'luci' | 'caffe' | 'satellite';
+export type TabId = 'redazione' | 'studio' | 'indagine';
+
+export interface Piece {
+  id: number;
+  kind: 'item' | 'gen';
+  chain: ChainId;
+  /** 1..6 per gli oggetti, 0 per i generatori */
+  level: number;
+  /** Cella impolverata: si libera con un merge adiacente o una consegna */
+  sealed?: boolean;
+}
+
+export type Cell = Piece | null;
+
+export interface Want {
+  chain: ChainId;
+  level: number;
+}
+
+export interface Order {
+  id: number;
+  who: CharId;
+  wants: Want[];
+  coins: number;
+  stars: number;
+  xp: number;
+}
+
+export interface GameState {
+  version: 1;
+  board: Cell[];
+  orders: Order[];
+  nextId: number;
+  energy: number;
+  /** Timestamp da cui conteggiare la prossima ricarica */
+  energyTs: number;
+  chests: number;
+  coins: number;
+  stars: number;
+  xp: number;
+  level: number;
+  ordersDone: number;
+  studio: Record<StudioId, number>;
+  /** Numero di capitoli completati (0..7) */
+  chapter: number;
+  specials: number;
+  style: Record<Style, number>;
+  sound: boolean;
+  onboarded: boolean;
+}
+
+export type Action =
+  | { type: 'tick' }
+  | { type: 'drop'; from: number; to: number }
+  | { type: 'generate'; index: number }
+  | { type: 'sell'; index: number }
+  | { type: 'deliver'; orderId: number }
+  | { type: 'buyEnergy' }
+  | { type: 'openChest' }
+  | { type: 'upgrade'; id: StudioId }
+  | { type: 'chapter'; index: number; picks: Style[] }
+  | { type: 'special'; index: number; picks: Style[] }
+  | { type: 'sound'; on: boolean }
+  | { type: 'onboarded' }
+  | { type: 'replace'; state: GameState };
+
+export type GameEvent =
+  | { t: 'merge'; index: number; id: number; level: number; chain: ChainId }
+  | { t: 'move' }
+  | { t: 'spawn'; from: number; to: number; level: number }
+  | { t: 'unseal'; index: number; piece: Piece }
+  | { t: 'reward'; coins: number; stars: number }
+  | { t: 'sell'; coins: number }
+  | { t: 'order'; who: CharId }
+  | { t: 'levelup'; level: number; coins: number }
+  | { t: 'upgrade'; id: StudioId; stage: number }
+  | { t: 'story' }
+  | { t: 'energy'; amount: number }
+  | { t: 'full' }
+  | { t: 'noenergy' }
+  | { t: 'nocoins' };

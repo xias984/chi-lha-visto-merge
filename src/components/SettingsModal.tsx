@@ -1,0 +1,60 @@
+import { useRef, useState } from 'react';
+import type { GameState } from '../types';
+import { useGame } from '../hooks/useGame';
+import { newGame } from '../utils/engine';
+import { downloadSave, parseSave } from '../utils/storage';
+import { sfx } from '../utils/sound';
+import { Modal } from './Modal';
+
+interface Props { onClose: () => void; onRules: () => void; onReset: () => void }
+
+export function SettingsModal({ onClose, onRules, onReset }: Props) {
+  const { state, dispatch, toast } = useGame();
+  const file = useRef<HTMLInputElement>(null);
+  const [confirm, setConfirm] = useState<{ kind: 'reset' } | { kind: 'import'; save: GameState } | null>(null);
+
+  const readFile = async (f: File | undefined) => {
+    if (!f) return;
+    const save = await f.text().then(parseSave, () => null);
+    if (save) setConfirm({ kind: 'import', save });
+    else toast('Questo file non è un salvataggio valido.', 'warn');
+  };
+  const accept = () => {
+    if (!confirm) return;
+    if (confirm.kind === 'reset') {
+      dispatch({ type: 'replace', state: { ...newGame(Date.now()), sound: state.sound } });
+      toast('Nuova partita iniziata.');
+    } else {
+      dispatch({ type: 'replace', state: confirm.save });
+      toast('Partita importata!', 'gold');
+    }
+    onReset();
+  };
+
+  return (
+    <Modal title="Impostazioni" onClose={onClose}>
+      {confirm ? (
+        <div className="confirm">
+          <p>{confirm.kind === 'reset' ? 'Vuoi davvero cancellare tutti i progressi e ricominciare?' : `Sostituire la partita attuale con il salvataggio (livello ${confirm.save.level}, capitoli ${confirm.save.chapter}/7)?`}</p>
+          <div className="row"><button className="btn navy" onClick={() => setConfirm(null)}>Annulla</button><button className="btn coral" onClick={accept}>{confirm.kind === 'reset' ? 'Cancella tutto' : 'Importa'}</button></div>
+        </div>
+      ) : (
+        <div className="settings">
+          <button className="switch" role="switch" aria-checked={state.sound} onClick={() => { dispatch({ type: 'sound', on: !state.sound }); sfx.coin(); }}>
+            <span><b>Effetti sonori</b><small>{state.sound ? 'Attivi' : 'Disattivati'}</small></span><i />
+          </button>
+          <button className="btn navy" onClick={onRules}>Regole e catene di merge</button>
+          <h3>Salvataggio</h3>
+          <p className="note">La partita si salva da sola su questo dispositivo.</p>
+          <div className="row">
+            <button className="btn teal" onClick={() => downloadSave(state)}>Esporta JSON</button>
+            <button className="btn teal" onClick={() => file.current?.click()}>Importa JSON</button>
+          </div>
+          <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { void readFile(e.target.files?.[0]); e.target.value = ''; }} />
+          <button className="btn coral" onClick={() => setConfirm({ kind: 'reset' })}>Reset partita</button>
+          <p className="note">Gioco amatoriale non ufficiale. Misteri, telefonate e situazioni sono di pura fantasia.</p>
+        </div>
+      )}
+    </Modal>
+  );
+}
