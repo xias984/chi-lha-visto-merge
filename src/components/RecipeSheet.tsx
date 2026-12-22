@@ -1,5 +1,5 @@
 import type { Cell, Order, Want } from '../types';
-import { CHAINS, MAX_LEVEL, chainStyle } from '../data/items';
+import { CHAINS, MAX_LEVEL, chainStyle, softName } from '../data/items';
 import { unlockChapter } from '../data/story';
 import { useGame } from '../hooks/useGame';
 import { COLS, ROWS, wantKey } from '../utils/engine';
@@ -38,7 +38,7 @@ export function RecipeSheet({ want, onClose }: { want: Want; onClose: () => void
 
   return (
     <Modal title={`Come si fa: ${items[want.level - 1].name}`} onClose={onClose} className={`recipe-back${atTop ? ' at-top' : ''}`} style={chainStyle(want.chain)}>
-      <ol className="recipe">
+      <ol className={`recipe${want.level > 7 ? ' long' : ''}`}>
         <li className="step">
           <PieceIcon chain={want.chain} level={0} />
           <small>Generatore</small>
@@ -51,7 +51,7 @@ export function RecipeSheet({ want, onClose }: { want: Want; onClose: () => void
             <PieceIcon chain={want.chain} level={i + 1} />
             <small>Lv.{i + 1}</small>
             {present.has(i + 1) && <span className="step-mark" role="img" aria-label="Già sulla griglia"><CheckIcon /></span>}
-            <span>{item.name}</span>
+            <span>{softName(item.name)}</span>
           </li>
         ))}
       </ol>

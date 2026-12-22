@@ -25,7 +25,7 @@ export function BustaModal() {
     <Modal title="Busta della Regia" onClose={claim}>
       <div className="busta">
         <div className="busta-art"><EnvelopeIcon /></div>
-        <p><b>Share da record!</b> Beppe manda una busta dalla regia: quattro ordini consegnati, studio in festa.</p>
+        <p><b>Share da record!</b> Beppe manda una busta dalla regia: sei ordini consegnati, studio in festa.</p>
         <div className="busta-prize" ref={prize}><span><EnergyIcon />+{BUSTA_ENERGY} Energia</span><span><CoinIcon />+{BUSTA_COINS} Monete</span></div>
         <button className="btn gold big" onClick={claim}>Riscuoti</button>
       </div>

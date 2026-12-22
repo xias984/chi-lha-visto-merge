@@ -27,7 +27,7 @@ export function IndagineTab({ onPlay }: { onPlay: (story: StoryRef) => void }) {
       <h1 className="story-title">Il Mistero della Valigetta di Studio 3</h1>
       <ClueBoard found={state.chapter} selected={shown} onSelect={setClue} />
       <p className="clue-detail">
-        {info ? <><b>{info.name}.</b> {info.text}</> : 'La bacheca è vuota. Raccogli Stelle Indizio consegnando ordini e potenziando lo studio, e il primo capitolo andrà in onda da solo.'}
+        {info ? <><b>{info.name}.</b> {info.text}</> : 'La bacheca è vuota. Raccogli Stelle Indizio potenziando lo Studio TV con le Monete degli ordini, e il primo capitolo andrà in onda da solo.'}
       </p>
 
       {finished && (

@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import type { ChainId, Want } from '../types';
 import { MAX_LEVEL } from '../data/items';
 import { originOf, useGame } from '../hooks/useGame';
-import { canMerge, dropKind } from '../utils/engine';
+import { canMerge, dropKind, tankOf } from '../utils/engine';
 import { sfx } from '../utils/sound';
 import { OrdersBar } from './OrdersBar';
 import { ShareBar } from './ShareBar';
 import { Board } from './Board';
 import { ItemBar } from './ItemBar';
 import { RecipeSheet } from './RecipeSheet';
+import { ArchiveButton, ArchiveModal } from './ArchiveModal';
 
 /** Per quanto la catena resta evidenziata sulla griglia dopo aver chiuso la ricetta */
 const GUIDE_MS = 2500;
@@ -21,6 +22,7 @@ export function RedazioneTab({ onCatalog, onRules }: { onCatalog: () => void; on
   const selected = selectedId === null ? -1 : board.findIndex((p) => p?.id === selectedId);
 
   const [recipe, setRecipe] = useState<Want | null>(null);
+  const [archive, setArchive] = useState(false);
   const [guide, setGuide] = useState<ChainId | null>(null);
   useEffect(() => {
     if (recipe || !guide) return;
@@ -56,17 +58,28 @@ export function RedazioneTab({ onCatalog, onRules }: { onCatalog: () => void; on
   return (
     <div className="redazione">
       <OrdersBar onRecipe={openRecipe} />
-      <ShareBar />
+      <div className="share-row">
+        <ShareBar />
+        <ArchiveButton onOpen={() => { sfx.tap(); setArchive(true); }} />
+      </div>
       <Board selected={selected} guide={guide} onTap={tap} onDrop={(from, to) => drop(from, to)} />
       <ItemBar
         piece={piece}
+        tank={piece?.kind === 'gen' && !piece.sealed ? tankOf(state, piece.chain, Date.now()) : null}
         onGenerate={() => dispatch({ type: 'generate', index: selected })}
         onSell={(el) => { dispatch({ type: 'sell', index: selected }, originOf(el)); setSelectedId(null); }}
+        onArchive={() => {
+          const events = dispatch({ type: 'archive', index: selected });
+          if (events.some((e) => e.t === 'archived')) setSelectedId(null);
+          // Pieno: si apre l'Archivio, dove si può liberare o sbloccare un posto
+          else if (events.some((e) => e.t === 'archiveFull')) setArchive(true);
+        }}
         // Dal generatore si mostra la catena intera
         onRecipe={() => { if (piece) openRecipe({ chain: piece.chain, level: piece.level || MAX_LEVEL }); }}
         onCatalog={onCatalog}
         onRules={onRules}
       />
+      {archive && <ArchiveModal onClose={() => setArchive(false)} />}
       {recipe && <RecipeSheet want={recipe} onClose={() => setRecipe(null)} />}
     </div>
   );

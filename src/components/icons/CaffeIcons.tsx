@@ -76,4 +76,42 @@ export const caffeIcons: ReactNode[] = [
     <Star x={13} y={8} r={4.5} />
     <Shine d="M20.5 23l2 16" />
   </>,
+  // 7 Moka d'Oro da Prima Serata
+  <>
+    <circle cx="32" cy="32" r="32" fill={g('glow')} />
+    <Steam x={14} y={18} />
+    <ellipse cx="31" cy="58" rx="21" ry="4.5" fill={g('coral')} {...O} />
+    <path d="M45 16h7q7 0 6 8l-2 14" {...L} strokeWidth="8" />
+    <path d="M45 16h7q7 0 6 8l-2 14" fill="none" stroke="#6a6485" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M18 37h26l5 20H13z" fill={g('gold')} {...O} />
+    <path d="M26 37l-3 20M36 37l3 20" {...L} strokeWidth="1.5" opacity=".6" />
+    <path d="M16 13h30l-4 19H20L17 21l-7-5z" fill={g('gold')} {...O} />
+    <path d="M27 13l1 19M37 13l-1.5 19" {...L} strokeWidth="1.5" opacity=".6" />
+    <rect x="16" y="31" width="30" height="7" rx="3" fill={g('steel')} {...O} />
+    <path d="M17 13q2-6 14-6t15 6z" fill={g('gold')} {...O} />
+    <circle cx="31" cy="5" r="3.6" fill={g('coral')} {...O} strokeWidth="1.9" />
+    <circle cx="31" cy="47" r="6.5" fill={g('cream')} {...O} strokeWidth="1.8" />
+    <Star x={31} y={47.3} r={4.4} fill="#e2473f" sw={1} />
+    <Shine d="M20.5 17l2 9M18.5 43l-1.5 8" />
+    <Star x={7} y={39} r={5.5} /><Star x={57} y={51} r={5} />
+  </>,
+  // 8 Caffè Leggendario della Sciarelli
+  <>
+    <circle cx="32" cy="32" r="32" fill={g('glow')} />
+    <path d="M32 32 22-1h20zM32 32 61 6l5 17zM32 32 3 6l-5 17z" fill="#fff3b0" opacity=".75" />
+    <path d="M10 55Q-3 41 5 24M54 55q13-14 5-31" {...L} strokeWidth="2" />
+    <path d="M6 24q-6-5-2-11 6 4 2 11zM3 34q-7-2-6-9 7 1 6 9zM5 45q-8 0-8-7 8 0 8 7zM58 24q6-5 2-11-6 4-2 11zM61 34q7-2 6-9-7 1-6 9zM59 45q8 0 8-7-8 0-8 7z" fill={g('green')} {...O} strokeWidth="1.5" />
+    <path d="M17 63l3-8h24l3 8z" fill={g('purple')} {...O} />
+    <path d="M26 49h12l2 7H24z" fill={g('gold')} {...O} />
+    <path d="M14 28q-9-2-9 6t11 9M50 28q9-2 9 6t-11 9" {...L} strokeWidth="6.5" />
+    <path d="M14 28q-9-2-9 6t11 9M50 28q9-2 9 6t-11 9" fill="none" stroke="#ffc846" strokeWidth="2.6" strokeLinecap="round" />
+    <path d="M12 24h40v8q0 19-20 19T12 32z" fill={g('coral')} {...O} />
+    <ellipse cx="32" cy="24" rx="20" ry="5" fill={g('gold')} {...O} />
+    <ellipse cx="32" cy="24.5" rx="15.5" ry="3" fill="#5b2d17" />
+    <path d="M20 19 17 5l8 5 7-9 7 9 8-5-3 14q-12 5-24 0z" fill={g('gold')} {...O} />
+    <circle cx="32" cy="14" r="2.7" fill="#e2473f" {...O} strokeWidth="1.3" /><circle cx="24" cy="15" r="1.7" fill="#2aa9a4" /><circle cx="40" cy="15" r="1.7" fill="#2aa9a4" />
+    <circle cx="32" cy="38.5" r="8.5" fill={g('cream')} {...O} strokeWidth="1.9" />
+    <path d="M35.5 35.500q-3.5-3-5.5-1t2 4 1.5 4-5.5-1" fill="none" stroke="#e2473f" strokeWidth="2.5" strokeLinecap="round" />
+    <Shine d="M16.5 31q0 7 4 11" />
+  </>,
 ];

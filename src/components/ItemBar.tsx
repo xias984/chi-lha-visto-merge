@@ -1,19 +1,26 @@
-import type { Piece } from '../types';
+import type { GenTank, Piece } from '../types';
+import { useCountdown } from '../hooks/useCountdown';
+import { clock } from '../utils/time';
 import { CHAINS, MAX_LEVEL, SELL_VALUE, chainStyle } from '../data/items';
 import { FaldoneIcon } from './icons/FaldoneIcon';
 import { PieceIcon } from './icons/PieceIcon';
-import { BookIcon, CoinIcon, EnergyIcon, InfoIcon } from './icons/UiIcons';
+import { ArchiveIcon, BookIcon, CoinIcon, EnergyIcon, InfoIcon, RestIcon } from './icons/UiIcons';
 
 interface Props {
   piece: Piece | null;
+  /** Serbatoio del generatore selezionato */
+  tank: GenTank | null;
   onGenerate: () => void;
   onSell: (el: Element) => void;
+  onArchive: () => void;
   onRecipe: () => void;
   onCatalog: () => void;
   onRules: () => void;
 }
 
-export function ItemBar({ piece, onGenerate, onSell, onRecipe, onCatalog, onRules }: Props) {
+export function ItemBar({ piece, tank, onGenerate, onSell, onArchive, onRecipe, onCatalog, onRules }: Props) {
+  const rest = useCountdown(tank?.readyAt ?? 0);
+  const loose = piece?.kind === 'item' && !piece.sealed;
   const chain = piece ? CHAINS[piece.chain] : null;
   const info = piece && chain ? (piece.kind === 'gen' ? chain.generator : chain.items[piece.level - 1]) : null;
   return (
@@ -27,21 +34,26 @@ export function ItemBar({ piece, onGenerate, onSell, onRecipe, onCatalog, onRule
                 <PieceIcon chain={piece.chain} level={piece.level} /><span className="info-badge"><InfoIcon /></span>
               </button>
             )}
-          <div className={`itembar-text${piece.sealed ? ' dusty' : ''}`}>
+          <div className={`itembar-text${piece.sealed ? ' dusty' : ''}${loose && info.name.length > 15 ? ' long' : ''}`}>
             <b>{piece.crate ? 'Faldone d’Archivio' : piece.sealed ? 'Cella impolverata' : info.name}</b>
             {piece.sealed
               ? <small>{piece.crate ? 'Fai un merge accanto per aprirlo: dentro c’è un pezzo utile.' : 'Fai un merge accanto o consegna un ordine per liberarla.'}</small>
-              : <><div className="kind" style={{ color: chain.color }}>{piece.kind === 'gen' ? 'Genera' : `Lv.${piece.level}${piece.level === MAX_LEVEL ? ' max' : ''}`} · {chain.name}</div><small>{info.desc}</small></>}
+              : <><div className="kind" style={{ color: chain.color }}>{piece.kind === 'gen' ? 'Genera' : `Lv.${piece.level}${piece.level === MAX_LEVEL ? ' max' : ''}`} · {chain.name}</div><small>{!tank ? info.desc : rest ? 'Torna in onda tra poco' : `Pausa tra ${tank.taps} ${tank.taps === 1 ? 'colpo' : 'colpi'}`}</small></>}
           </div>
-          {!piece.sealed && piece.kind === 'gen' && <button className="btn gold" onClick={onGenerate}>Genera <span className="nowrap"><EnergyIcon />1</span></button>}
-          {!piece.sealed && piece.kind === 'item' && piece.level >= 2 && (
+          {!piece.sealed && piece.kind === 'gen' && (
+            <button className={`btn ${rest ? 'off' : 'gold'}`} onClick={onGenerate}>
+              {rest ? <>Riposo <span className="nowrap"><RestIcon />{clock(rest)}</span></> : <>Genera <span className="nowrap"><EnergyIcon />1</span></>}
+            </button>
+          )}
+          {loose && <button className="btn small teal" onClick={onArchive} aria-label={`Archivia ${info.name}`}><ArchiveIcon /><span>Archivia</span></button>}
+          {loose && piece.level >= 2 && (
             <button className="btn coral" onClick={(e) => onSell(e.currentTarget)}>Vendi <span className="nowrap"><CoinIcon />{SELL_VALUE[piece.level]}</span></button>
           )}
         </>
       ) : (
         <div className="itembar-text hint"><b>Fondi due oggetti uguali</b><small>Trascinali o toccali uno dopo l’altro.</small></div>
       )}
-      <button className="btn small navy" onClick={onCatalog} aria-label="Catalogo delle catene"><BookIcon /><span>Catalogo</span></button>
+      <button className={`btn small navy${loose ? ' slim' : ''}`} onClick={onCatalog} aria-label="Catalogo delle catene"><BookIcon />{!loose && <span>Catalogo</span>}</button>
       {!piece && <button className="btn small navy help" onClick={onRules} aria-label="Regole del gioco">?</button>}
     </section>
   );

@@ -3,13 +3,15 @@ import { createPortal } from 'react-dom';
 import type { ChainId, Piece } from '../types';
 import { FLASH_MS, useBoardFx, useGame, type BoardFx, type Flash } from '../hooks/useGame';
 import { useBoardDrag } from '../hooks/useBoardDrag';
+import { useCountdown } from '../hooks/useCountdown';
 import { useStable } from '../hooks/useStable';
 import { CHAINS, chainStyle } from '../data/items';
 import { COLS, ROWS, canMerge, findPair, wantKey, type DropKind } from '../utils/engine';
 import { playPiece } from '../utils/motion';
+import { clock } from '../utils/time';
 import { FaldoneIcon } from './icons/FaldoneIcon';
 import { PieceIcon } from './icons/PieceIcon';
-import { EnergyIcon, FlashTvIcon } from './icons/UiIcons';
+import { EnergyIcon, FlashTvIcon, RestIcon } from './icons/UiIcons';
 
 interface Props { selected: number; /** Catena da evidenziare: generatore e pezzi liberi */ guide: ChainId | null; onTap: (i: number) => void; onDrop: (from: number, to: number) => void }
 
@@ -28,6 +30,12 @@ function labelOf(p: Piece | null, i: number): string {
   return p.kind === 'gen' ? `Generatore ${CHAINS[p.chain].generator.name}, ${at}` : `${CHAINS[p.chain].items[p.level - 1].name}, livello ${p.level}, ${at}`;
 }
 
+/** Velo sul generatore a riposo, con il conto alla rovescia */
+function RestVeil({ until }: { until: number }) {
+  const left = useCountdown(until);
+  return <span className="rest"><RestIcon /><b>{clock(Math.max(1, left))}</b></span>;
+}
+
 interface PieceProps {
   piece: Piece;
   wanted: boolean;
@@ -35,9 +43,11 @@ interface PieceProps {
   /** Indice della cella gemella da suggerire, -1 se non c'è */
   hint: number;
   index: number;
+  /** Fine del riposo del generatore, 0 se è in funzione */
+  readyAt: number;
 }
 
-const PieceView = memo(function PieceView({ piece, wanted, fx, hint, index }: PieceProps) {
+const PieceView = memo(function PieceView({ piece, wanted, fx, hint, index, readyAt }: PieceProps) {
   const el = useRef<HTMLDivElement>(null);
   // Finito un effetto breve può riemergere quello più lungo che copriva: non va rigiocato
   const played = useRef(0);
@@ -54,6 +64,7 @@ const PieceView = memo(function PieceView({ piece, wanted, fx, hint, index }: Pi
   const cls = ['piece'];
   let style: CSSProperties | undefined;
   if (piece.kind === 'gen') { cls.push('gen'); style = chainStyle(piece.chain); }
+  if (readyAt) cls.push('resting');
   if (piece.crate) cls.push('crate');
   else if (piece.sealed) cls.push('sealed');
   if (wanted) cls.push('wanted');
@@ -68,7 +79,7 @@ const PieceView = memo(function PieceView({ piece, wanted, fx, hint, index }: Pi
     <div className={cls.join(' ')} style={style} ref={el}>
       {piece.crate ? <FaldoneIcon /> : <PieceIcon chain={piece.chain} level={piece.level} />}
       {piece.kind === 'item' && !piece.sealed && <span className={`lv lv${piece.level}`}>Lv.{piece.level}</span>}
-      {piece.kind === 'gen' && !piece.sealed && <span className="bolt"><EnergyIcon /></span>}
+      {piece.kind === 'gen' && !piece.sealed && (readyAt ? <RestVeil until={readyAt} /> : <span className="bolt"><EnergyIcon /></span>)}
       {piece.sealed && !piece.crate && (
         <svg className="dust" viewBox="0 0 64 64" aria-hidden="true">
           <path d="M0 0h26Q4 5 0 28zM64 64H40q19-3 24-24z" fill="#efe6d6" opacity=".55" />
@@ -92,11 +103,12 @@ interface CellProps {
   wanted: boolean;
   hint: number;
   guided: boolean;
+  readyAt: number;
   fx?: BoardFx;
   onTap: (i: number) => void;
 }
 
-const BoardCell = memo(function BoardCell({ index, piece, selected, lit, match, lifted, over, wanted, hint, guided, fx, onTap }: CellProps) {
+const BoardCell = memo(function BoardCell({ index, piece, selected, lit, match, lifted, over, wanted, hint, guided, readyAt, fx, onTap }: CellProps) {
   const cls = ['cell'];
   if ((index + rowOf(index)) % 2) cls.push('alt');
   if (lit) cls.push('selected');
@@ -107,9 +119,9 @@ const BoardCell = memo(function BoardCell({ index, piece, selected, lit, match, 
   // La cella è un contesto di sovrapposizione: chi si anima deve stare sopra le vicine
   if (fx || hint >= 0) cls.push('busy');
   return (
-    <div className={cls.join(' ')} style={guided && piece ? chainStyle(piece.chain) : undefined} data-cell={index} role="button" tabIndex={0} aria-label={labelOf(piece, index)} aria-pressed={selected}
+    <div className={cls.join(' ')} style={guided && piece ? chainStyle(piece.chain) : undefined} data-cell={index} role="button" tabIndex={0} aria-label={`${labelOf(piece, index)}${readyAt ? ', a riposo' : ''}`} aria-pressed={selected}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(index); } }}>
-      {piece && <PieceView key={piece.id} piece={piece} wanted={wanted} fx={fx} hint={hint} index={index} />}
+      {piece && <PieceView key={piece.id} piece={piece} wanted={wanted} fx={fx} hint={hint} index={index} readyAt={readyAt} />}
     </div>
   );
 });
@@ -151,7 +163,7 @@ function FlashBubble({ flash, onPop }: { flash: Flash; onPop: () => void }) {
 export function Board({ selected, guide, onTap, onDrop }: Props) {
   const { state } = useGame();
   const { fx, flash, popFlash } = useBoardFx();
-  const { board, orders } = state;
+  const { board, orders, genState } = state;
   const gridRef = useRef<HTMLDivElement>(null);
   const tap = useStable(onTap);
   const { drag, ghostRef, ghostTransform, handlers } = useBoardDrag({ gridRef, board, onTap, onDrop });
@@ -186,6 +198,7 @@ export function Board({ selected, guide, onTap, onDrop }: Props) {
               wanted={!!p && !p.sealed && p.kind === 'item' && wanted.has(wantKey(p))}
               hint={hint ? (hint[0] === i ? hint[1] : hint[1] === i ? hint[0] : -1) : -1}
               guided={!!guide && p?.chain === guide && (p.kind === 'gen' || !p.sealed)}
+              readyAt={(p?.kind === 'gen' && !p.sealed && genState[p.chain]?.readyAt) || 0}
               fx={fxAt.get(i)}
               onTap={tap} />
           ))}

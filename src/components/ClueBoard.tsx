@@ -11,14 +11,18 @@ const POS: [number, number, number][] = [
 interface Props { found: number; selected: number; onSelect: (i: number) => void }
 
 export function ClueBoard({ found, selected, onSelect }: Props) {
+  // Una lavagna contiene sette indizi: con altri capitoli si mostra quella dell'indizio scelto
+  const first = Math.floor(Math.max(0, selected) / POS.length) * POS.length;
+  const pinned = Math.min(POS.length, Math.max(0, found - first));
   return (
     <svg viewBox="0 0 340 250" className="clueboard" role="group" aria-label={`Bacheca indizi: ${found} su ${CHAPTERS.length} trovati`}>
       <rect x="2" y="2" width="336" height="246" rx="14" fill="url(#g-brown)" stroke={INK} strokeWidth="3" />
       <rect x="12" y="12" width="316" height="226" rx="6" fill="#dfab6c" stroke={INK} strokeWidth="2" />
       {Array.from({ length: 46 }, (_, i) => <circle key={i} cx={20 + ((i * 67) % 300)} cy={20 + ((i * 41) % 210)} r={1 + (i % 3) * 0.5} fill={i % 2 ? '#c48d4d' : '#efc58d'} />)}
       <text x="180" y="120" textAnchor="middle" className="board-title">Chi ha preso la valigetta?</text>
-      {CHAPTERS.map((ch, i) => {
-        const [x, y, r] = POS[i];
+      {CHAPTERS.slice(first, first + POS.length).map((ch, n) => {
+        const [x, y, r] = POS[n];
+        const i = first + n;
         const open = i < found;
         return (
           <g key={ch.title} transform={`translate(${x} ${y}) rotate(${r})`} className={open ? 'clue open' : 'clue'} role="button" tabIndex={open ? 0 : -1} aria-disabled={!open}
@@ -43,13 +47,13 @@ export function ClueBoard({ found, selected, onSelect }: Props) {
         );
       })}
       <g pointerEvents="none">
-        {POS.slice(1, found).map(([x, y], i) => {
+        {POS.slice(1, pinned).map(([x, y], i) => {
           const [px, py] = POS[i];
           const y1 = py - 34;
           const y2 = y - 34;
           return <path key={i} d={`M${px} ${y1}Q${(px + x) / 2} ${(y1 + y2) / 2 + 12} ${x} ${y2}`} className="thread" pathLength={1} />;
         })}
-        {POS.slice(0, found).map(([x, y], i) => <g key={i}><circle cx={x} cy={y - 34} r="4.6" fill="#e2342c" stroke={INK} strokeWidth="1.5" /><circle cx={x - 1.3} cy={y - 35.4} r="1.3" fill="#fff" /></g>)}
+        {POS.slice(0, pinned).map(([x, y], i) => <g key={i}><circle cx={x} cy={y - 34} r="4.6" fill="#e2342c" stroke={INK} strokeWidth="1.5" /><circle cx={x - 1.3} cy={y - 35.4} r="1.3" fill="#fff" /></g>)}
       </g>
     </svg>
   );

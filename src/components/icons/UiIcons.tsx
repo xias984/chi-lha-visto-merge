@@ -50,6 +50,14 @@ export const GearIcon = () => (
 export const BookIcon = () => (
   <Svg><path d="M16 8q-5-4-12-3v20q7-1 12 3 5-4 12-3V5q-7-1-12 3z" fill={g('cream')} {...O} /><path d="M16 8v20" {...L} /><path d="M8 11h4M8 16h4M20 11h4M20 16h4" stroke="#e2473f" strokeWidth="2" strokeLinecap="round" /></Svg>
 );
+/** Cassettiera dell'Archivio */
+export const ArchiveIcon = () => (
+  <Svg><path d="M9 9 11 3h11l2 6z" fill={g('paper')} {...O} strokeWidth="1.8" /><rect x="4" y="8" width="24" height="21" rx="4" fill={g('folder')} {...O} /><path d="M4 18.5h24" {...L} /><path d="M12.5 13.5h7M12.5 24h7" {...L} strokeWidth="3" /></Svg>
+);
+/** Clessidra: generatore a riposo */
+export const RestIcon = () => (
+  <Svg><path d="M8 5q0 7 6 11-6 4-6 11h16q0-7-6-11 6-4 6-11z" fill="#d8f4ff" {...O} /><path d="M11 9h10q-1.5 3.5-5 6-3.5-2.5-5-6zM11 26q1-4 5-5.5 4 1.5 5 5.5z" fill="#f0982a" /><path d="M6 4.5h20M6 27.5h20" {...L} strokeWidth="3.6" /></Svg>
+);
 export const LockIcon = () => (
   <Svg><path d="M10 15v-4q0-6 6-6t6 6v4" {...L} strokeWidth="4" /><rect x="6" y="14" width="20" height="14" rx="4" fill={g('gold')} {...O} /><circle cx="16" cy="20" r="2" fill={INK} /><path d="M16 20v4" {...L} /></Svg>
 );

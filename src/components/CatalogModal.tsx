@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CHAINS, CHAIN_IDS } from '../data/items';
 import { useGame } from '../hooks/useGame';
 import { unlockChapter } from '../data/story';
+import { MAX_SLOTS, SHARE_GOAL } from '../utils/engine';
 import { Modal } from './Modal';
 import { PieceIcon } from './icons/PieceIcon';
 import { LockIcon } from './icons/UiIcons';
@@ -9,15 +10,18 @@ import { LockIcon } from './icons/UiIcons';
 const RULES: [string, string][] = [
   ['Genera', 'Tocca un generatore per selezionarlo e toccalo di nuovo per creare un oggetto. Costa 1 Energia.'],
   ['Fondi', 'Trascina un oggetto su uno identico, oppure toccali uno dopo l’altro: diventano un oggetto di livello superiore.'],
-  ['Consegna', 'Gli oggetti richiesti hanno il bordo dorato. Tocca una richiesta per vedere come si ottiene. Quando un ordine è pronto premi «Consegna!» per avere Monete e Stelle.'],
+  ['Consegna', 'Gli oggetti richiesti hanno il bordo dorato. Tocca una richiesta per vedere come si ottiene. Quando un ordine è pronto premi «Consegna!» per avere Monete.'],
+  ['Ordini importanti', 'Se un ordine chiede un oggetto di livello 5 o 6 ricevi anche una Stella Indizio, due se arriva al livello 7 o 8.'],
+  ['Lascia riposare', 'Dopo una raffica di tocchi un generatore si surriscalda e riposa per circa un minuto: intanto usa gli altri, o riordina la plancia.'],
   ['Tieni il ritmo', 'Merge ravvicinati fanno partire la combo: dal terzo in poi ogni merge regala qualche Moneta.'],
   ['Segnalazione Flash!', 'Ogni tanto appare una bolla dorata: toccala entro 15 secondi per avere Energia o un oggetto.'],
-  ['Share della Puntata', 'Ogni 4 ordini consegnati arriva la Busta della Regia, con Energia e Monete.'],
+  ['Share della Puntata', `Ogni ${SHARE_GOAL} ordini consegnati arriva la Busta della Regia, con Energia e Monete.`],
   ['Spolvera', 'Le celle impolverate si liberano con un merge accanto o consegnando un ordine. Più ne apri, più spazio hai.'],
   ['Faldoni d’Archivio', 'Nei capitoli avanzati arrivano scatole sigillate: si aprono solo con un merge accanto e dentro c’è un pezzo utile. Arrivano solo se hai spazio.'],
-  ['Fai spazio', 'Griglia piena? Seleziona un oggetto di livello 2 o più e vendilo.'],
-  ['Potenzia', 'Con le Monete Audience migliori lo Studio TV e guadagni altre Stelle Indizio. Completato Studio 3, si apre Piazza di Sera.'],
-  ['Indaga', 'Con le Stelle Indizio sblocchi i sette capitoli del mistero, e poi le Puntate Speciali. Lo sketch parte da solo appena sei pronto; i primi tre capitoli portano un nuovo generatore.'],
+  ['Fai spazio', 'Griglia piena? Seleziona un oggetto e mettilo in Archivio, oppure vendilo se è di livello 2 o più.'],
+  ['Archivio', `Conserva gli oggetti che non ti servono subito. Hai due posti gratuiti, e con le Monete arrivi fino a ${MAX_SLOTS}.`],
+  ['Potenzia', 'Con le Monete Audience migliori lo Studio TV e guadagni quasi tutte le Stelle Indizio. Completato Studio 3, si apre Piazza di Sera.'],
+  ['Indaga', 'Le Stelle Indizio non si spendono: più ne raccogli, più capitoli del mistero vanno in onda, e poi le Puntate Speciali. Lo sketch parte da solo appena sei pronto; i primi tre capitoli portano un nuovo generatore.'],
 ];
 
 export function CatalogModal({ initial, onClose }: { initial: 'catene' | 'regole'; onClose: () => void }) {

@@ -8,6 +8,7 @@ import { apply, distance, nearestEmpty } from '../utils/engine';
 import { cellPoint, counterPoint, reducedMotion, type CounterId, type Point } from '../utils/motion';
 import { flushSave, loadGame, queueSave } from '../utils/storage';
 import { setSoundEnabled, sfx } from '../utils/sound';
+import { spell } from '../utils/time';
 
 export interface BoardFx {
   key: number;
@@ -31,7 +32,7 @@ export interface Flyer {
 }
 export interface Combo { key: number; count: number; coins: number }
 export interface Floater { key: number; kind: 'coins' | 'stars' | 'energy'; amount: number; x: number; y: number }
-export interface Toast { key: number; text: string; tone: 'info' | 'warn' | 'gold'; who?: CharId }
+export interface Toast { key: number; text: string; tone: 'info' | 'warn' | 'gold'; who?: CharId; group?: string }
 export interface Quip { key: number; who: CharId; text: string }
 
 /** Punto dello schermo da cui parte l'animazione della ricompensa */
@@ -81,10 +82,11 @@ export function useGameStore() {
     setTimeout(() => setFx((l) => l.filter((f) => f.key !== k)), FX_MS[item.kind] ?? 750);
   }, []);
 
-  const toast = useCallback((text: string, tone: Toast['tone'] = 'info', who?: CharId) => {
+  /** group: un nuovo avviso dello stesso gruppo sostituisce il precedente, anche se il testo cambia */
+  const toast = useCallback((text: string, tone: Toast['tone'] = 'info', who?: CharId, group?: string) => {
     const k = key.current++;
     // Stesso messaggio già visibile: non lo accumula
-    setToasts((l) => [...l.filter((t) => t.text !== text), { key: k, text, tone, who }].slice(-3));
+    setToasts((l) => [...l.filter((t) => t.text !== text && (!group || t.group !== group)), { key: k, text, tone, who, group }].slice(-3));
     setTimeout(() => setToasts((l) => l.filter((t) => t.key !== k)), who ? 3800 : 2800);
   }, []);
 
@@ -225,6 +227,22 @@ export function useGameStore() {
         break;
       case 'story': sfx.fanfare(); setTimeout(() => toast(rotate(QUOTES.story), 'info', 'federica'), calm); break;
       case 'energy': sfx.coin(); reward('energy', e.amount, at); toast(rotate(QUOTES.energy), 'info', 'federica'); break;
+      case 'resting':
+        if (e.started) sfx.rest(); else sfx.error();
+        toast(CHAINS[e.chain].resting(spell(Math.ceil(e.ms / 1000))), e.started ? 'info' : 'warn', undefined, `rest-${e.chain}`);
+        break;
+      case 'rested': if (e.index >= 0) addFx({ kind: 'land', index: e.index, level: 0 }); break;
+      case 'archived': sfx.move(); toast(`${CHAINS[e.piece.chain].items[e.piece.level - 1].name} in Archivio (${e.used}/${e.slots})`, 'info', undefined, 'archive'); break;
+      case 'unarchived':
+        sfx.pop();
+        addFx({ kind: 'land', index: e.index, level: 0 });
+        toast(`${CHAINS[e.piece.chain].items[e.piece.level - 1].name} è tornato sulla plancia`, 'info', undefined, 'archive');
+        break;
+      case 'archiveFull':
+        sfx.error();
+        toast(e.maxed ? 'Archivio pieno! Riporta qualcosa sulla plancia.' : 'Archivio pieno! Sblocca un altro posto con le Monete.', 'warn', undefined, 'archive');
+        break;
+      case 'slot': sfx.fanfare(); toast(`Archivio ampliato: ora hai ${e.slots} posti!`, 'gold', undefined, 'archive'); break;
       case 'full': sfx.error(); toast(rotate(QUOTES.full), 'warn', 'federica'); break;
       case 'noenergy': sfx.error(); toast(rotate(QUOTES.noEnergy), 'warn', 'federica'); break;
       case 'nocoins': sfx.error(); toast('Servono più Monete Audience: consegna qualche ordine!', 'warn'); break;

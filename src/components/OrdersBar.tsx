@@ -55,11 +55,11 @@ export function OrdersBar({ onRecipe }: { onRecipe: (want: Want) => void }) {
         return (
           <article key={o.id} className={`order${ready ? ' ready' : ''}${gone ? ' delivered' : ''}`} aria-label={`Ordine di ${who.name}`}>
             <button className="order-top" disabled={!!gone} onClick={() => say(o.who, rotate(who.asks))}
-              aria-label={`Ascolta ${who.name}. Ricompensa: ${o.coins} monete, ${o.stars} stelle`}>
+              aria-label={`Ascolta ${who.name}. Ricompensa: ${o.coins} monete${o.stars ? `, ${o.stars} ${o.stars === 1 ? 'stella' : 'stelle'}` : ''}`}>
               <Portrait who={o.who} mood={ready || gone ? 'happy' : 'neutral'} />
               <span className="order-meta">
                 <b>{o.who === 'federica' ? 'Federica' : o.who === 'gino' ? 'Sig. Gino' : who.name}</b>
-                <span><CoinIcon />{o.coins} <ClueStarIcon />{o.stars}</span>
+                <span><CoinIcon />{o.coins} {o.stars > 0 && <><ClueStarIcon />{o.stars}</>}</span>
               </span>
             </button>
             <div className="wants">

@@ -12,7 +12,7 @@ export interface Piece {
   id: number;
   kind: 'item' | 'gen';
   chain: ChainId;
-  /** 1..6 per gli oggetti, 0 per i generatori */
+  /** 1..8 per gli oggetti, 0 per i generatori */
   level: number;
   /** Cella impolverata: si libera con un merge adiacente o una consegna */
   sealed?: boolean;
@@ -36,8 +36,17 @@ export interface Order {
   xp: number;
 }
 
+/** Serbatoio di un generatore: finiti i tocchi, riposa fino a readyAt */
+export interface GenTank {
+  taps: number;
+  /** Timestamp in ms della fine del riposo, 0 se è in funzione */
+  readyAt: number;
+}
+
 export interface GameState {
   version: 1;
+  /** Regole economiche del salvataggio. Dalla 2 le Stelle Indizio sono un totale che non si spende */
+  economy: 2;
   board: Cell[];
   /** Catene sbloccate con la storia: il loro generatore è sulla plancia */
   unlockedChains: ChainId[];
@@ -48,6 +57,7 @@ export interface GameState {
   energyTs: number;
   chests: number;
   coins: number;
+  /** Stelle Indizio raccolte in tutto: aprono i capitoli a soglia, senza essere spese */
   stars: number;
   xp: number;
   level: number;
@@ -70,6 +80,14 @@ export interface GameState {
   cratesSeen: boolean;
   /** Ordini consegnati nel ciclo della barra "Share della Puntata" */
   share: number;
+  /** Oggetti messi da parte in Archivio, e posti sbloccati */
+  archive: Piece[];
+  archiveSlots: number;
+  /** Generatori già usati: chi manca ha il serbatoio pieno */
+  genState: Partial<Record<ChainId, GenTank>>;
+  /** Giorno locale (YYYY-MM-DD) dell'ultima ricarica a monete, e quante ne sono state comprate quel giorno */
+  refillDay: string;
+  refillCount: number;
   style: Record<Style, number>;
   sound: boolean;
   onboarded: boolean;
@@ -86,6 +104,10 @@ export type Action =
   | { type: 'flash'; index: number }
   | { type: 'buyEnergy' }
   | { type: 'openChest' }
+  | { type: 'archive'; index: number }
+  /** Riporta sulla plancia l'oggetto archiviato con questo id */
+  | { type: 'unarchive'; id: number }
+  | { type: 'buySlot' }
   | { type: 'upgrade'; scenario: ScenarioId; id: UpgradeId }
   | { type: 'scenario'; id: ScenarioId }
   | { type: 'piazzaSeen' }
@@ -115,6 +137,13 @@ export type GameEvent =
   | { t: 'newScenario' }
   | { t: 'story' }
   | { t: 'energy'; amount: number }
+  /** Il generatore riposa ancora per ms: started se si è appena surriscaldato */
+  | { t: 'resting'; chain: ChainId; ms: number; started: boolean }
+  | { t: 'rested'; index: number }
+  | { t: 'archived'; piece: Piece; used: number; slots: number }
+  | { t: 'unarchived'; index: number; piece: Piece }
+  | { t: 'archiveFull'; maxed: boolean }
+  | { t: 'slot'; slots: number }
   | { t: 'full' }
   | { t: 'noenergy' }
   | { t: 'nocoins' };

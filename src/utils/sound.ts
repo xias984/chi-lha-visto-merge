@@ -31,7 +31,9 @@ function tone(freq: number, start: number, dur: number, opts: { type?: Oscillato
   osc.stop(t + dur + 0.03);
 }
 
-const SCALE = [0, 2, 4, 7, 9, 12, 14];
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19];
+/** Gradino massimo raggiunto dalla combo: oltre, il suono sarebbe troppo acuto */
+const COMBO_TOP = 6;
 const note = (semi: number, base = 440) => base * 2 ** (semi / 12);
 
 export const sfx = {
@@ -40,7 +42,7 @@ export const sfx = {
   spawn: () => tone(380, 0, 0.12, { vol: 0.08, to: 720 }),
   /** Il tono sale con il livello e, a ogni merge della combo, di un altro gradino della scala */
   merge: (level: number, combo = 1) => {
-    const step = SCALE[Math.min(combo - 1, SCALE.length - 1)];
+    const step = SCALE[Math.min(combo - 1, COMBO_TOP)];
     const f = note(SCALE[Math.min(level, SCALE.length - 1)] + step);
     tone(f, 0, 0.16, { to: f * 1.5 });
     tone(f * 2, 0.07, 0.22, { type: 'triangle', vol: 0.07 });
@@ -59,6 +61,8 @@ export const sfx = {
     [24, 28, 31, 36].forEach((n, i) => tone(note(n), 1 + i * 0.08, 0.3, { type: 'triangle', vol: 0.05 }));
   },
   crate: () => tone(150, 0.8, 0.2, { type: 'triangle', vol: 0.13, to: 60 }),
+  /** Sbuffo in discesa: il generatore va a riposo */
+  rest: () => tone(420, 0.1, 0.4, { type: 'triangle', vol: 0.07, to: 130 }),
   ring: () => [0, 0.09, 0.18, 0.27].forEach((t, i) => tone(i % 2 ? 1050 : 880, t, 0.09, { vol: 0.05 })),
   error: () => tone(220, 0, 0.18, { type: 'triangle', vol: 0.08, to: 150 }),
 };

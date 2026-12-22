@@ -16,17 +16,23 @@ export type ClueIcon = 'macchia' | 'foto' | 'scontrino' | 'nastro' | 'vocale' | 
 export interface Chapter {
   title: string;
   teaser: string;
+  /** Soglia in Stelle Indizio raccolte in tutto: le Stelle non si spendono, quindi deve crescere a ogni capitolo */
   cost: number;
   clue: { icon: ClueIcon; name: string; text: string };
   reward: { coins: number; chests: number; unlock?: ChainId };
   lines: Line[];
 }
 
+/*
+ * Per aggiungere un capitolo basta metterlo in fondo alla lista con una soglia più alta della precedente
+ * (il passo cresce di circa 4 Stelle: +10, +14, +18, +22, +26, +30, +35).
+ * Le Puntate Speciali ripartono da sole dall'ultimo capitolo e i salvataggi esistenti restano validi.
+ */
 export const CHAPTERS: Chapter[] = [
   {
     title: 'La valigetta fantasma',
     teaser: 'Vigilia della puntata speciale. Uno scaffale vuoto e una macchia sospetta.',
-    cost: 3,
+    cost: 10,
     clue: { icon: 'macchia', name: 'Macchia di caffè', text: 'Un cerchio perfetto di caffè sullo scaffale vuoto. Ancora tiepido.' },
     reward: { coins: 30, chests: 1, unlock: 'centralino' },
     lines: [
@@ -58,7 +64,7 @@ export const CHAPTERS: Chapter[] = [
   {
     title: 'Pronto, sono Gino',
     teaser: 'Il testimone più affezionato d’Italia ha visto qualcosa. Stavolta con una foto.',
-    cost: 6,
+    cost: 24,
     clue: { icon: 'foto', name: 'Foto sfocata', text: 'Una figura mascherata con qualcosa di rosso sotto braccio. E le pantofole.' },
     reward: { coins: 40, chests: 1, unlock: 'fascicoli' },
     lines: [
@@ -92,7 +98,7 @@ export const CHAPTERS: Chapter[] = [
   {
     title: 'L’inviato nella nebbia',
     teaser: 'Marco è in collegamento da qualche parte. Nemmeno lui sa bene dove.',
-    cost: 10,
+    cost: 42,
     clue: { icon: 'scontrino', name: 'Scontrino sospetto', text: '«Sartoria Bottoni: 1 maschera veneziana, 1 panno per ottone. Pagato in monetine.»' },
     reward: { coins: 55, chests: 1, unlock: 'tv' },
     lines: [
@@ -126,7 +132,7 @@ export const CHAPTERS: Chapter[] = [
   {
     title: 'La regia non dorme mai',
     teaser: 'Nella registrazione mancano sette minuti. Beppe suda freddo.',
-    cost: 14,
+    cost: 64,
     clue: { icon: 'nastro', name: 'Nastro con il buco', text: 'Dalle 19:42 alle 19:49 lo schermo è nero. Si sente solo russare.' },
     reward: { coins: 70, chests: 1 },
     lines: [
@@ -159,7 +165,7 @@ export const CHAPTERS: Chapter[] = [
   {
     title: 'L’ospite mascherato',
     teaser: 'Una voce misteriosa chiama in diretta. In sottofondo, un suono familiare.',
-    cost: 18,
+    cost: 90,
     clue: { icon: 'vocale', name: 'Vocale misterioso', text: 'Una voce camuffata e, in sottofondo, un piccolo «din» un po’ stonato.' },
     reward: { coins: 90, chests: 1 },
     lines: [
@@ -193,7 +199,7 @@ export const CHAPTERS: Chapter[] = [
   {
     title: 'Il doppio fondo',
     teaser: 'Perché la macchina del caffè non traballa più?',
-    cost: 23,
+    cost: 120,
     clue: { icon: 'chiave', name: 'Chiave numero 3', text: 'Una vecchia chiave d’ottone, etichetta scolorita: «Attrezzeria, Studio 3».' },
     reward: { coins: 110, chests: 2 },
     lines: [
@@ -224,7 +230,7 @@ export const CHAPTERS: Chapter[] = [
   {
     title: 'Mercoledì sera, in diretta',
     teaser: 'Luci accese, linea aperta. È ora della verità.',
-    cost: 28,
+    cost: 155,
     clue: { icon: 'campanello', name: 'Il campanellino', text: 'Lucidato, riparato e di nuovo intonato. Caso chiuso!' },
     reward: { coins: 200, chests: 3 },
     lines: [
@@ -307,14 +313,18 @@ const GOODBYES = [
   'Caso chiuso. Noi non molliamo mai!',
 ];
 
-export function specialCost(n: number): number {
-  return Math.min(8 + n * 2, 24);
-}
+/** Stelle Indizio in più richieste da ogni Puntata Speciale */
+export const SPECIAL_STEP = 30;
+/** Soglia della Puntata Speciale n (da 0): prosegue dall'ultimo capitolo */
+export const specialCost = (n: number): number => CHAPTERS[CHAPTERS.length - 1].cost + SPECIAL_STEP * (n + 1);
+/** Soglia dell'ultima tappa già andata in onda */
+export const reachedCost = ({ chapter, specials }: Pick<GameState, 'chapter' | 'specials'>): number =>
+  specials > 0 ? specialCost(specials - 1) : CHAPTERS[chapter - 1]?.cost ?? 0;
 
 type Progress = Pick<GameState, 'chapter' | 'specials' | 'stars'>;
 /** Tappa della storia in attesa: capitoli e Puntate Speciali numerati di seguito */
 export const storyStep = (s: Progress): number => s.chapter + s.specials;
-/** Stelle Indizio richieste dalla prossima tappa */
+/** Stelle Indizio da raccogliere in tutto per la prossima tappa */
 export const storyCost = (s: Progress): number => CHAPTERS[s.chapter]?.cost ?? specialCost(s.specials);
 export const storyReady = (s: Progress): boolean => s.stars >= storyCost(s);
 

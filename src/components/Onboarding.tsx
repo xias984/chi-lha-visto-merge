@@ -4,7 +4,7 @@ import { QUOTES, rotate } from '../data/quotes';
 import { Portrait } from './icons/Portraits';
 
 const STEPS = [
-  { target: 'orders', title: 'Gli ordini', text: 'Pronto, buonasera, da dove ci chiama? Sono Paola! Qui vedi cosa serve ai colleghi. Quando hai tutto, premi «Consegna!» e guadagni Monete e Stelle Indizio.' },
+  { target: 'orders', title: 'Gli ordini', text: 'Pronto, buonasera, da dove ci chiama? Sono Paola! Qui vedi cosa serve ai colleghi. Quando hai tutto, premi «Consegna!» e guadagni Monete: spendile nello Studio TV per avere Stelle Indizio.' },
   { target: 'board', title: 'La griglia', text: 'Trascina un oggetto su uno uguale, oppure toccali uno dopo l’altro, per fonderli. I merge spolverano anche le celle vicine.' },
   { target: 'energy', title: 'Generatori ed energia', text: 'Tocca due volte un generatore col fulmine per creare oggetti: costa 1 Energia. È finita? Andiamo in pubblicità e poi torniamo: per ricaricare, tocca qui.' },
 ];

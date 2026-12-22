@@ -13,7 +13,7 @@ export interface Scenario {
 /** Le chiavi coincidono con i campi di GameState che contengono gli stadi. */
 export const SCENARIOS: Record<ScenarioId, Scenario> = {
   studio: { title: 'Studio 3', items: STUDIO, stars: STAGE_STARS, xp: STAGE_XP },
-  piazza: { title: 'Piazza di Sera', items: PIAZZA, stars: [2, 3, 4], xp: [30, 55, 90] },
+  piazza: { title: 'Piazza di Sera', items: PIAZZA, stars: STAGE_STARS, xp: [30, 55, 90] },
 };
 export const SCENARIO_IDS: ScenarioId[] = ['studio', 'piazza'];
 

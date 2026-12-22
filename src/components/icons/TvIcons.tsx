@@ -75,4 +75,40 @@ export const tvIcons: ReactNode[] = [
     <g fill="none" stroke="#e2473f" strokeWidth="2.8" strokeLinecap="round"><path d="M32 46q0 5-4 7M39 47q0 8-6 11" /></g>
     <Star x={10} y={12} r={5.5} /><Star x={56} y={55} r={5} />
   </>,
+  // 7 Regia Nazionale Rai
+  <>
+    <circle cx="32" cy="32" r="32" fill={g('glow')} />
+    <rect x="4" y="3" width="56" height="34" rx="5" fill={g('dark')} {...O} />
+    <rect x="8" y="7" width="29" height="25" rx="2.5" fill={g('screen')} {...O} strokeWidth="1.7" />
+    <path d="M13 32q0-9 9.5-9t9.5 9z" fill={g('coral')} {...O} strokeWidth="1.5" /><path d="M16 20q-1-10 6.5-10T29 20l-1 4H17z" fill="#ffd05a" {...O} strokeWidth="1.5" /><circle cx="22.5" cy="18" r="4.5" fill="#ffd9b5" /><circle cx="20.8" cy="17.5" r=".8" fill="#3a2447" /><circle cx="24.2" cy="17.5" r=".8" fill="#3a2447" /><path d="M21 20q1.5 1.2 3 0" fill="none" stroke="#e2473f" strokeWidth="1" strokeLinecap="round" />
+    <rect x="41" y="7" width="15" height="11" rx="2" fill={g('green')} {...O} strokeWidth="1.6" /><path d="M43 15l3.5-4 3 3 2-2 3 3" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" />
+    <rect x="41" y="21" width="15" height="11" rx="2" fill={g('gold')} {...O} strokeWidth="1.6" /><circle cx="48.5" cy="26.5" r="3" fill="#e2473f" />
+    <path d="M9 36h46l8 21q1 5-4 5H5q-5 0-4-5z" fill={g('teal')} {...O} />
+    {[14, 22, 30].map((x, i) => (
+      <g key={x}><path d={`M${x} 41l-1.5 16`} {...L} strokeWidth="2.4" /><rect x={x - 4 - i * 0.2} y={[50, 43, 47][i]} width="6.5" height="4.5" rx="1.5" fill={g('cream')} {...O} strokeWidth="1.4" /></g>
+    ))}
+    {['#ff5a4e', '#ffd05a', '#7dff9d', '#ffd05a', '#7dff9d', '#ff5a4e'].map((c, i) => (
+      <circle key={i} cx={39 + (i % 3) * 7.5 + (i > 2 ? 1 : 0)} cy={i > 2 ? 48.5 : 42} r="2.5" fill={c} {...O} strokeWidth="1.3" />
+    ))}
+    <rect x="37" y="53" width="21" height="5.5" rx="2.5" fill={g('coral')} {...O} strokeWidth="1.5" />
+    <Shine d="M7 45l-2.5 8" />
+    <Star x={3} y={35} r={4.5} /><Star x={61} y={35} r={4.5} />
+  </>,
+  // 8 Speciale Prima Serata
+  <>
+    <circle cx="32" cy="32" r="32" fill={g('glow')} />
+    <path d="M23 9 15-1M41 9l8-10" {...L} strokeWidth="2.8" /><circle cx="15" cy="-1" r="2.6" fill={g('teal')} {...O} strokeWidth="1.4" /><circle cx="49" cy="-1" r="2.6" fill={g('teal')} {...O} strokeWidth="1.4" />
+    <path d="M14 55l-4 7M50 55l4 7" {...L} strokeWidth="5" />
+    <rect x="3" y="8" width="58" height="49" rx="10" fill={g('gold')} {...O} />
+    <rect x="9" y="14" width="46" height="34" rx="6" fill="#22306e" {...O} strokeWidth="1.9" />
+    <path d="M32 14 17 48h30z" fill={g('beam')} />
+    <path d="M10 43h44v1q0 4-5 4H15q-5 0-5-4z" fill={g('brown')} {...O} strokeWidth="1.5" />
+    <path d="M9 20q0-6 6-6h10q0 17-12 29-4-1-4-5zM55 20q0-6-6-6H39q0 17 12 29 4-1 4-5z" fill={g('coral')} {...O} strokeWidth="1.7" />
+    <path d="M14 15q1 13-3 24M20 15q0 12-6 23M50 15q-1 13 3 24M44 15q0 12 6 23" fill="none" stroke="#a9302f" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M9 19q0-5 6-5h34q6 0 6 5-4 4-7.7 0-4 4-7.6 0-4 4-7.7 0-4 4-7.7 0-4 4-7.6 0Q13 23 9 19z" fill="#c5302b" {...O} strokeWidth="1.5" />
+    <Star x={32} y={33} r={10.5} sw={2} />
+    <Shine d="M29 31l2-4" w={2} />
+    <circle cx="15" cy="52.5" r="2.2" fill="#ff5a4e" {...O} strokeWidth="1.3" /><path d="M22 52.500h20" stroke="#a85c10" strokeWidth="2.6" strokeLinecap="round" /><circle cx="49" cy="52.5" r="2.2" fill="#7dff9d" {...O} strokeWidth="1.3" />
+    <Star x={4} y={9} r={5.5} /><Star x={60} y={9} r={5.5} />
+  </>,
 ];

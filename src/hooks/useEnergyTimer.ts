@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ENERGY_MS, MAX_ENERGY } from '../utils/engine';
+import { clock } from '../utils/time';
 
 /** Conto alla rovescia "m:ss" alla prossima energia, null se è già piena. */
 export function useEnergyTimer(energy: number, since: number): string | null {
@@ -13,6 +14,5 @@ export function useEnergyTimer(energy: number, since: number): string | null {
   }, [full]);
   if (full) return null;
   const left = Math.min(ENERGY_MS, Math.max(0, since + ENERGY_MS - now));
-  const sec = Math.ceil(left / 1000);
-  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  return clock(Math.ceil(left / 1000));
 }

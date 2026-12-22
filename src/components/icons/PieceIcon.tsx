@@ -10,7 +10,7 @@ const ITEMS: Record<ChainId, ReactNode[]> = {
   caffe: caffeIcons, fascicoli: fascicoliIcons, centralino: centralinoIcons, tv: tvIcons,
 };
 
-/** Illustrazione di un oggetto (livello 1..6) o di un generatore (livello 0). */
+/** Illustrazione di un oggetto (livello 1..8) o di un generatore (livello 0). */
 export const PieceIcon = memo(function PieceIcon({ chain, level }: { chain: ChainId; level: number }) {
   return (
     <svg viewBox="0 0 64 64" className="piece-svg" aria-hidden="true" focusable="false">

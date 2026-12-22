@@ -67,4 +67,40 @@ export const centralinoIcons: ReactNode[] = [
     <Shine d="M20.5 27.5h4" />
     <Star x={9} y={55} r={5} /><Star x={56} y={54} r={5} />
   </>,
+  // 7 Linea Diretta Nazionale
+  <>
+    <circle cx="32" cy="32" r="32" fill={g('glow')} />
+    <g fill="none" strokeWidth="3.2" strokeLinecap="round">
+      <path d="M8 17Q32-9 56 17" stroke="#4b9c45" /><path d="M14 18Q32-1 50 18" stroke="#fff" /><path d="M20 19Q32 7 44 19" stroke="#e2473f" />
+    </g>
+    <path d="M17 31h30l10 22q2 8-6 8H13q-8 0-6-8z" fill={g('coral')} {...O} />
+    <path d="M22 32v-6h6v5h8v-5h6v6" fill={g('dark')} {...O} />
+    <path d="M4 27q0-12 28-12t28 12v3q0 4-4 4h-9q-4 0-4-4v-3q-11-4-22 0v3q0 4-4 4H8q-4 0-4-4z" fill={g('gold')} {...O} />
+    <circle cx="32" cy="46" r="12" fill={g('cream')} {...O} />
+    {[0, 45, 90, 135, 180, 225, 270].map((a) => <circle key={a} cx="32" cy="38" r="1.9" fill="#3a2447" transform={`rotate(${a - 135} 32 46)`} />)}
+    <circle cx="32" cy="46" r="4.5" fill={g('teal')} {...O} strokeWidth="1.7" />
+    <Shine d="M10 24q4-4 13-5" /><Shine d="M15 41l-3.5 9" />
+    <Star x={6} y={46} r={5} /><Star x={58} y={44} r={5} />
+  </>,
+  // 8 Appello a Reti Unificate
+  <>
+    <circle cx="32" cy="32" r="32" fill={g('glow')} />
+    <path d="M22 6 17-1M42 6l5-7" {...L} strokeWidth="2.6" /><circle cx="17" cy="-1" r="2.3" fill="#e2473f" {...O} strokeWidth="1.3" /><circle cx="47" cy="-1" r="2.3" fill="#e2473f" {...O} strokeWidth="1.3" />
+    <rect x="2" y="4" width="60" height="42" rx="6" fill={g('purple')} {...O} />
+    {['teal', 'gold', 'screen', 'green', 'orange', 'coral'].map((c, i) => (
+      <g key={c} transform={`translate(${6 + (i % 3) * 18} ${8 + Math.floor(i / 3) * 18})`}>
+        <rect width="16" height="16" rx="3" fill={g(c)} {...O} strokeWidth="1.7" />
+        <path d="M3.5 14.500q0-5.5 4.5-5.500t4.5 5.500z" fill="#22306e" /><circle cx="8" cy="6.5" r="3.2" fill="#ffd9b5" stroke="#3a2447" strokeWidth="1" />
+      </g>
+    ))}
+    <g transform="rotate(-14 32 46)">
+      <path d="M24 49l3 13h7l-2-13z" fill={g('dark')} {...O} strokeWidth="1.9" />
+      <path d="M17 39h9l21-10v32L26 51h-9q-4 0-4-6t4-6z" fill={g('coral')} {...O} />
+      <path d="M26 39v12" {...L} strokeWidth="1.8" />
+      <ellipse cx="47" cy="45" rx="5.5" ry="16.5" fill={g('gold')} {...O} /><ellipse cx="47.5" cy="45" rx="2.4" ry="9" fill="#7a2a24" />
+      <Shine d="M30 41.500l9-4" />
+    </g>
+    <path d="M58 36l5-3M60 44h5M58 52l5 3" stroke="#e2473f" strokeWidth="3" strokeLinecap="round" />
+    <Star x={7} y={55} r={5.5} />
+  </>,
 ];

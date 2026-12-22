@@ -1,30 +1,61 @@
-import type { Action, Cell, ChainId, GameEvent, GameState, Order, Piece, Style, Want } from '../types';
-import { MAX_LEVEL, SELL_VALUE } from '../data/items';
+import type { Action, Cell, ChainId, GameEvent, GameState, GenTank, Order, Piece, Style, Want } from '../types';
+import { CHAIN_IDS, MAX_LEVEL, SELL_VALUE } from '../data/items';
 import { CHAR_IDS } from '../data/characters';
 import { isUnlocked, SCENARIOS, stageOf } from '../data/scenarios';
 import { CHAPTERS, specialCost, specialReward, storyStep } from '../data/story';
+import { localDay } from './time';
 
 export const COLS = 6;
 export const ROWS = 7;
 export const SIZE = COLS * ROWS;
 export const MAX_ENERGY = 100;
-export const ENERGY_MS = 30_000;
-export const REFILL_COST = 25;
+export const ENERGY_MS = 90_000;
+/** Prezzo delle ricariche nello stesso giorno: dalla quarta in poi resta l'ultimo */
+export const REFILL_COSTS = [60, 120, 240, 480];
 export const REFILL_AMOUNT = 50;
-export const CHEST_ENERGY = 40;
+export const CHEST_ENERGY = 25;
 const LUCKY_CHANCE = 0.1;
 /** Ordini necessari per riempire la barra "Share della Puntata" */
-export const SHARE_GOAL = 4;
+export const SHARE_GOAL = 6;
 export const BUSTA_ENERGY = 10;
-export const BUSTA_COINS = 25;
+export const BUSTA_COINS = 35;
 export const FLASH_ENERGY = 2;
 /** Merge consecutivi da cui la combo viene annunciata e premiata */
 export const COMBO_MIN = 3;
+/** Archivio: posti gratuiti, e prezzo di ognuno dei successivi */
+export const FREE_SLOTS = 2;
+export const SLOT_COSTS = [80, 150, 260, 420, 650, 950, 1350, 1850];
+export const MAX_SLOTS = FREE_SLOTS + SLOT_COSTS.length;
+/** Prezzo del prossimo posto in Archivio, undefined se sono già tutti sbloccati */
+export const slotCost = (slots: number): number | undefined => SLOT_COSTS[slots - FREE_SLOTS];
 const comboCoins = (count: number) => (count < COMBO_MIN ? 0 : count < 5 ? 2 : 3);
 
 export const xpNeeded = (level: number) => 50 + 35 * (level - 1);
 /** Energia mediamente necessaria per ottenere un oggetto */
 const effort = (level: number) => 2 ** (level - 1);
+
+/** Ricariche a monete già comprate oggi: a mezzanotte locale si riparte da zero */
+export const refillsToday = (s: Pick<GameState, 'refillDay' | 'refillCount'>, now: number): number =>
+  s.refillDay === localDay(now) ? s.refillCount : 0;
+export const refillCost = (s: Pick<GameState, 'refillDay' | 'refillCount'>, now: number): number =>
+  REFILL_COSTS[Math.min(refillsToday(s, now), REFILL_COSTS.length - 1)];
+
+/* ---------- Surriscaldamento dei generatori ---------- */
+
+/** Riposo più lungo possibile: un readyAt oltre questo limite dipende da un orologio spostato */
+export const MAX_REST_MS = 75_000;
+/** Tocchi disponibili e durata del riposo. Nel primo capitolo la moka è più generosa. */
+export function genLimits(chain: ChainId, chapter: number): { taps: number; rest: number } {
+  if (chain !== 'caffe') return { taps: 16, rest: MAX_REST_MS };
+  return chapter === 0 ? { taps: 20, rest: 45_000 } : { taps: 18, rest: MAX_REST_MS };
+}
+/** Serbatoio attuale di un generatore: pieno se non è mai stato usato o se ha finito di riposare */
+export function tankOf(s: Pick<GameState, 'genState' | 'chapter'>, chain: ChainId, now: number): GenTank {
+  const { taps } = genLimits(chain, s.chapter);
+  const saved = s.genState[chain];
+  if (!saved || (saved.readyAt ? saved.readyAt <= now : saved.taps < 1)) return { taps, readyAt: 0 };
+  return { taps: Math.min(saved.taps, taps), readyAt: saved.readyAt };
+}
 
 type Rng = () => number;
 const pick = <T,>(list: readonly T[], rng: Rng): T => list[Math.floor(rng() * list.length)];
@@ -61,28 +92,39 @@ export function newGame(now: number): GameState {
     makeOrder(id++, 'federica', [{ chain: 'caffe', level: 2 }]),
   ];
   return {
-    version: 1, board, unlockedChains: ['caffe'], orders, nextId: id,
+    version: 1, economy: 2, board, unlockedChains: ['caffe'], orders, nextId: id,
     energy: MAX_ENERGY, energyTs: now, chests: 1, coins: 20, stars: 0, xp: 0, level: 1, ordersDone: 0,
     studio: { scrivania: 0, schermo: 0, bacheca: 0, centralino: 0, luci: 0, caffe: 0, satellite: 0 },
     piazza: { inviato: 0, telecamera: 0, fari: 0, furgone: 0, bar: 0, edicola: 0, balconi: 0 }, piazzaSeen: false, scenario: 'studio',
-    chapter: 0, specials: 0, postponed: -1, crateTick: 0, cratesSeen: false, share: 0, style: { intuito: 0, ironia: 0 }, sound: true, onboarded: false,
+    chapter: 0, specials: 0, postponed: -1, crateTick: 0, cratesSeen: false, share: 0,
+    archive: [], archiveSlots: FREE_SLOTS, genState: {}, refillDay: '', refillCount: 0, style: { intuito: 0, ironia: 0 }, sound: true, onboarded: false,
   };
 }
 
 /* ---------- Ordini ---------- */
 
-function makeOrder(id: number, who: Order['who'], wants: Want[]): Order {
+/** Stelle Indizio di un ordine: solo quelli importanti, con almeno un pezzo di livello alto */
+const orderStars = (top: number) => (top >= 7 ? 2 : top >= 5 ? 1 : 0);
+
+/** Monete ed esperienza seguono la fatica, che raddoppia a ogni livello */
+export function orderRewards(wants: Want[]): Pick<Order, 'coins' | 'stars' | 'xp'> {
   const total = wants.reduce((sum, w) => sum + effort(w.level), 0);
   return {
-    id, who, wants,
-    coins: Math.round(total * 1.6 + 5),
-    stars: total <= 6 ? 1 : total <= 16 ? 2 : 3,
-    xp: Math.round(8 + total * 1.5),
+    coins: Math.round(total * 2 + 6),
+    stars: orderStars(Math.max(...wants.map((w) => w.level))),
+    xp: Math.round(3 + total),
   };
 }
+const makeOrder = (id: number, who: Order['who'], wants: Want[]): Order => ({ id, who, wants, ...orderRewards(wants) });
 
-/** Livello massimo nei capitoli avanzati: cresce con il Livello Redazione */
-const maxOrderLevel = (level: number) => (level <= 4 ? 4 : level <= 6 ? 5 : MAX_LEVEL);
+/** Livelli [min, max] richiesti dopo un certo numero di capitoli completati */
+export function orderRange(chapter: number): [number, number] {
+  if (chapter < 1) return [2, 3];
+  if (chapter < 2) return [2, 4];
+  if (chapter < 4) return [3, 5];
+  if (chapter < 6) return [4, 7];
+  return [5, MAX_LEVEL];
+}
 
 type Chains = Pick<GameState, 'board' | 'unlockedChains'>;
 /** Catene utilizzabili adesso: sbloccate e con il generatore libero sulla plancia */
@@ -91,10 +133,9 @@ export const openChains = ({ board, unlockedChains }: Chains): ChainId[] =>
 
 /** Livelli [min, max] di ogni oggetto richiesto: la complessità cresce con i capitoli completati. */
 function orderPlan(s: GameState, rng: Rng): [number, number][] {
-  if (s.chapter < 2) return [[2, 3]];
-  if (s.chapter < 4) return rng() < 0.5 ? [[3, 4], [3, 4]] : [[3, 4]];
-  const top: [number, number] = [4, maxOrderLevel(s.level)];
-  return rng() < 0.7 ? [top, [2, 4]] : [top];
+  const range = orderRange(s.chapter);
+  // Il secondo oggetto resta nella parte bassa della fascia: la fatica raddoppia a ogni livello
+  return s.chapter >= 2 && rng() < 0.5 ? [range, [range[0], range[0] + 1]] : [range];
 }
 
 function randomOrder(s: GameState, others: Order[], id: number, rng: Rng): Order {
@@ -113,7 +154,7 @@ function randomOrder(s: GameState, others: Order[], id: number, rng: Rng): Order
     let tries = 0;
     do {
       const from = fresh.length && rng() < 0.5 ? fresh : pool;
-      want = { chain: pick(from, rng), level: min + Math.floor(rng() ** 1.4 * (max - min + 1)) };
+      want = { chain: pick(from, rng), level: min + Math.floor(rng() ** 1.6 * (max - min + 1)) };
     } while (taken.has(wantKey(want)) && ++tries < 30);
     wants.push(want);
   }
@@ -310,14 +351,39 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
 
   switch (action.type) {
     case 'tick': {
-      if (s.energy >= MAX_ENERGY) return same;
-      // Orologio spostato all'indietro: riparte da adesso
-      if (now < s.energyTs) { s.energyTs = now; return done(); }
-      const gained = Math.floor((now - s.energyTs) / ENERGY_MS);
-      if (gained <= 0) return same;
-      s.energy = Math.min(MAX_ENERGY, s.energy + gained);
-      s.energyTs += gained * ENERGY_MS;
-      return done();
+      let changed = false;
+      CHAIN_IDS.forEach((chain) => {
+        const tank = s.genState[chain];
+        if (!tank?.readyAt) return;
+        const { [chain]: _, ...rest } = s.genState;
+        if (tank.readyAt <= now) {
+          s.genState = rest;
+          events.push({ t: 'rested', index: s.board.findIndex((p) => p?.kind === 'gen' && p.chain === chain) });
+        } else if (tank.readyAt > now + MAX_REST_MS) {
+          // Orologio spostato all'indietro: il riposo non dura mai più del previsto
+          s.genState = { ...rest, [chain]: { ...tank, readyAt: now + genLimits(chain, s.chapter).rest } };
+        } else return;
+        changed = true;
+      });
+      // Mezzanotte passata: il prezzo della ricarica riparte dal primo
+      if (s.refillDay && s.refillDay !== localDay(now)) {
+        s.refillDay = '';
+        s.refillCount = 0;
+        changed = true;
+      }
+      if (s.energy < MAX_ENERGY) {
+        const gained = Math.floor((now - s.energyTs) / ENERGY_MS);
+        if (now < s.energyTs) {
+          // Orologio spostato all'indietro: riparte da adesso
+          s.energyTs = now;
+          changed = true;
+        } else if (gained > 0) {
+          s.energy = Math.min(MAX_ENERGY, s.energy + gained);
+          s.energyTs += gained * ENERGY_MS;
+          changed = true;
+        }
+      }
+      return changed ? done() : same;
     }
 
     case 'drop': {
@@ -348,6 +414,9 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
     case 'generate': {
       const gen = s.board[action.index];
       if (gen?.kind !== 'gen' || gen.sealed) return same;
+      const { chain } = gen;
+      const tank = tankOf(s, chain, now);
+      if (tank.readyAt) { events.push({ t: 'resting', chain, ms: tank.readyAt - now, started: false }); return same; }
       const to = nearestEmpty(s.board, action.index);
       if (to < 0) { events.push({ t: 'full' }); return same; }
       if (s.energy < 1) { events.push({ t: 'noenergy' }); return same; }
@@ -355,8 +424,12 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
       s.energy -= 1;
       const level = rng() < LUCKY_CHANCE ? 2 : 1;
       s.board = [...s.board];
-      s.board[to] = { id: s.nextId++, kind: 'item', chain: gen.chain, level };
+      s.board[to] = { id: s.nextId++, kind: 'item', chain, level };
       events.push({ t: 'spawn', from: action.index, to, level });
+      const taps = tank.taps - 1;
+      const { rest } = genLimits(chain, s.chapter);
+      s.genState = { ...s.genState, [chain]: { taps, readyAt: taps > 0 ? 0 : now + rest } };
+      if (taps < 1) events.push({ t: 'resting', chain, ms: rest, started: true });
       return done();
     }
 
@@ -423,8 +496,11 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
     }
 
     case 'buyEnergy': {
-      if (s.coins < REFILL_COST) { events.push({ t: 'nocoins' }); return same; }
-      s.coins -= REFILL_COST;
+      const cost = refillCost(s, now);
+      if (s.coins < cost) { events.push({ t: 'nocoins' }); return same; }
+      s.coins -= cost;
+      s.refillCount = refillsToday(s, now) + 1;
+      s.refillDay = localDay(now);
       addEnergy(REFILL_AMOUNT);
       return done();
     }
@@ -433,6 +509,42 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
       if (s.chests < 1) return same;
       s.chests -= 1;
       addEnergy(CHEST_ENERGY);
+      return done();
+    }
+
+    case 'archive': {
+      const p = s.board[action.index];
+      if (p?.kind !== 'item' || p.sealed) return same;
+      if (s.archive.length >= s.archiveSlots) {
+        events.push({ t: 'archiveFull', maxed: s.archiveSlots >= MAX_SLOTS });
+        return same;
+      }
+      s.board = [...s.board];
+      s.board[action.index] = null;
+      s.archive = [...s.archive, p];
+      events.push({ t: 'archived', piece: p, used: s.archive.length, slots: s.archiveSlots });
+      return done();
+    }
+
+    case 'unarchive': {
+      const piece = s.archive.find((p) => p.id === action.id);
+      if (!piece) return same;
+      const index = nearestEmpty(s.board, Math.floor(SIZE / 2));
+      if (index < 0) { events.push({ t: 'full' }); return same; }
+      s.archive = s.archive.filter((p) => p !== piece);
+      s.board = [...s.board];
+      s.board[index] = piece;
+      events.push({ t: 'unarchived', index, piece });
+      return done();
+    }
+
+    case 'buySlot': {
+      const cost = slotCost(s.archiveSlots);
+      if (cost === undefined) return same;
+      if (s.coins < cost) { events.push({ t: 'nocoins' }); return same; }
+      s.coins -= cost;
+      s.archiveSlots += 1;
+      events.push({ t: 'slot', slots: s.archiveSlots });
       return done();
     }
 
@@ -466,7 +578,6 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
     case 'chapter': {
       const ch = CHAPTERS[action.index];
       if (!ch || action.index !== s.chapter || s.stars < ch.cost) return same;
-      s.stars -= ch.cost;
       s.chapter += 1;
       s.coins += ch.reward.coins;
       s.chests += ch.reward.chests;
@@ -487,7 +598,6 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
       const cost = specialCost(s.specials);
       if (s.chapter < CHAPTERS.length || action.index !== s.specials || s.stars < cost) return same;
       const reward = specialReward(s.specials);
-      s.stars -= cost;
       s.specials += 1;
       s.coins += reward.coins;
       s.chests += reward.chests;

@@ -110,3 +110,29 @@
 .step-mark { position: absolute; top: 1px; right: 1px; display: flex; }
 .step-mark .ui-svg { width: 15px; height: 15px; }
 .recipe-tip { margin-top: 7px; padding: 5px 9px; border-radius: 11px; border-left: 5px solid var(--chain); background: #fff; font-size: .8rem; font-weight: 700; line-height: 1.25; }
+/* Livello 8: generatore e otto oggetti in due righe */
+.recipe.long { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 9px; }
+.recipe.long .step > span:last-child { font-size: .56rem; hyphens: manual; }
+.recipe.long .step small { padding: 0 4px; font-size: .56rem; }
+
+/* Archivio */
+.slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; margin: 10px 0 12px; }
+.slot { position: relative; width: 100%; height: 100%; min-height: 104px; padding: 4px 2px; display: flex; flex-direction: column; align-items: center; border-radius: 12px; border: 2px solid var(--paper-line); background: #fff; text-align: center; }
+button.slot { background: var(--chain-tint); border-color: var(--chain); transition: transform .1s; }
+button.slot:active { transform: scale(.94); }
+.slot.wanted { box-shadow: 0 0 0 2px #ffd34d, 0 0 9px 2px #ffc83c; }
+.slot .piece-svg { width: 38px; height: 38px; flex: none; }
+.slot small { margin: 1px 0 2px; padding: 0 5px; border-radius: 7px; background: var(--chain); color: #fff; font-size: .62rem; font-weight: 900; line-height: 1.4; }
+.slot span { max-width: 100%; font-size: .56rem; font-weight: 700; line-height: 1.08; letter-spacing: -.02em; overflow-wrap: anywhere; hyphens: manual; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.slot.free, .slot.locked { justify-content: center; border-style: dashed; }
+.slot.free { background: #fff9; color: #6b5478; }
+.slot.free span { font-size: .68rem; }
+.slot.locked { background: #e3d3b4; border-color: #b39a70; }
+.slot.locked .ui-svg { width: 24px; height: 24px; opacity: .6; }
+.slot-offer { margin-bottom: 0; }
+
+/* Prezzi della ricarica di oggi */
+.refills { display: flex; gap: 4px; margin-top: 4px; }
+.refills i { padding: 1px 6px; border-radius: 8px; background: #efe4cd; color: #6b5478; font-style: normal; font-size: .7rem; font-weight: 800; }
+.refills .now { background: var(--gold); color: #552b06; box-shadow: 0 0 0 1.5px var(--ink); }
+.refills .gone { text-decoration: line-through; opacity: .55; }

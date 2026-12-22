@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { GameState } from '../types';
+import { CHAPTERS } from '../data/story';
 import { useGame } from '../hooks/useGame';
 import { newGame } from '../utils/engine';
 import { downloadSave, parseSave } from '../utils/storage';
@@ -35,7 +36,7 @@ export function SettingsModal({ onClose, onRules, onReset }: Props) {
     <Modal title="Impostazioni" onClose={onClose}>
       {confirm ? (
         <div className="confirm">
-          <p>{confirm.kind === 'reset' ? 'Vuoi davvero cancellare tutti i progressi e ricominciare?' : `Sostituire la partita attuale con il salvataggio (livello ${confirm.save.level}, capitoli ${confirm.save.chapter}/7)?`}</p>
+          <p>{confirm.kind === 'reset' ? 'Vuoi davvero cancellare tutti i progressi e ricominciare?' : `Sostituire la partita attuale con il salvataggio (livello ${confirm.save.level}, capitoli ${confirm.save.chapter}/${CHAPTERS.length})?`}</p>
           <div className="row"><button className="btn navy" onClick={() => setConfirm(null)}>Annulla</button><button className="btn coral" onClick={accept}>{confirm.kind === 'reset' ? 'Cancella tutto' : 'Importa'}</button></div>
         </div>
       ) : (

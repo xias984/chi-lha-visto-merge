@@ -1,11 +1,11 @@
-import type { Cell, ChainId, GameState, Order, PiazzaId, StudioId } from '../types';
+import type { Cell, ChainId, GameState, Order, PiazzaId, Piece, StudioId } from '../types';
 import { CHAIN_IDS, MAX_LEVEL } from '../data/items';
 import { CHAR_IDS } from '../data/characters';
-import { CHAPTERS } from '../data/story';
+import { CHAPTERS, reachedCost } from '../data/story';
 import { STUDIO } from '../data/studio';
 import { PIAZZA } from '../data/piazza';
 import { isUnlocked } from '../data/scenarios';
-import { generatorCell, newGame, repairOrders, SIZE } from './engine';
+import { FREE_SLOTS, generatorCell, MAX_REST_MS, MAX_SLOTS, newGame, orderRewards, repairOrders, SIZE } from './engine';
 
 const KEY = 'chi-lha-visto-merge:save';
 
@@ -35,6 +35,21 @@ function deduceChains(board: Cell[], chapter: number, saved: unknown): ChainId[]
   return CHAIN_IDS.filter((c) =>
     c === 'caffe' || board.some((p) => p?.kind === 'gen' && p.chain === c) ||
     CHAPTERS.slice(0, chapter).some((ch) => ch.reward.unlock === c) || (Array.isArray(saved) && saved.includes(c)));
+}
+
+/** Oggetti in Archivio: quelli non validi si scartano, un id già usato sulla plancia viene rinnovato da parseSave */
+const readArchive = (v: unknown): Piece[] =>
+  (Array.isArray(v) ? v : []).filter((p): p is Piece => p !== null && validCell(p) && p?.kind === 'item' && !p.sealed).slice(0, MAX_SLOTS);
+
+/** Serbatoi dei generatori: una voce assente o rovinata equivale a un serbatoio pieno */
+function readTanks(v: unknown): GameState['genState'] {
+  const out: GameState['genState'] = {};
+  if (!isObj(v)) return out;
+  CHAIN_IDS.forEach((c) => {
+    const tank = v[c];
+    if (isObj(tank) && isInt(tank.taps, 0, 99) && isInt(tank.readyAt)) out[c] = { taps: tank.taps, readyAt: Math.min(tank.readyAt, Date.now() + MAX_REST_MS) };
+  });
+  return out;
 }
 
 /** Controlla un salvataggio non fidato. Restituisce null se non è valido. */
@@ -67,13 +82,31 @@ export function parseSave(json: string): GameState | null {
     const stage = saved[i.id];
     return [i.id, isInt(stage, 0, i.stages.length) ? stage : 0];
   })) as Record<PiazzaId, number>;
+  const archive = readArchive(d.archive);
+  const slots = isInt(d.archiveSlots, FREE_SLOTS, MAX_SLOTS) ? d.archiveSlots : FREE_SLOTS;
+  const refillDay = typeof d.refillDay === 'string' ? d.refillDay : '';
   const state: GameState = {
     ...(d as unknown as GameState), share, piazza, piazzaSeen: d.piazzaSeen === true, scenario: 'studio',
     unlockedChains: deduceChains(cells, d.chapter, d.unlockedChains),
     postponed: isInt(d.postponed) ? d.postponed : -1,
     crateTick: isInt(d.crateTick) ? d.crateTick : 0,
     cratesSeen: d.cratesSeen === true,
+    economy: 2, archive, archiveSlots: Math.max(slots, archive.length), genState: readTanks(d.genState),
+    refillDay, refillCount: refillDay && isInt(d.refillCount) ? d.refillCount : 0,
   };
+  const used = new Set(ids);
+  state.nextId = Math.max(state.nextId, ...archive.map((p) => p.id + 1));
+  state.archive = archive.map((p) => {
+    const piece = used.has(p.id) ? { ...p, id: state.nextId++ } : p;
+    used.add(piece.id);
+    return piece;
+  });
+  if (d.economy !== 2) {
+    // Prima le Stelle si spendevano: alle rimaste si somma la soglia già raggiunta, così nessuna tappa va persa.
+    // Gli ordini in corso restano gli stessi, con le ricompense nuove.
+    state.stars += reachedCost(state);
+    state.orders = state.orders.map((o) => ({ ...o, ...orderRewards(o.wants) }));
+  }
   if (d.scenario === 'piazza' && isUnlocked(state, 'piazza')) state.scenario = 'piazza';
   // Ogni catena sbloccata deve avere il suo generatore: si aggiunge solo se manca davvero
   state.board = [...cells];
