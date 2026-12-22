@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { Action, CharId, GameEvent, GameState } from '../types';
 import { CHAINS } from '../data/items';
 import { CHARS } from '../data/characters';
+import { QUOTES, rotate } from '../data/quotes';
 import { STUDIO } from '../data/studio';
 import { apply } from '../utils/engine';
 import { loadGame, saveGame } from '../utils/storage';
@@ -9,7 +10,7 @@ import { setSoundEnabled, sfx } from '../utils/sound';
 
 export interface BoardFx { key: number; kind: 'merge' | 'spawn' | 'dust'; index: number; from?: number; level: number }
 export interface Floater { key: number; kind: 'coins' | 'stars' | 'energy'; amount: number; x: number; y: number }
-export interface Toast { key: number; text: string; tone: 'info' | 'warn' | 'gold' }
+export interface Toast { key: number; text: string; tone: 'info' | 'warn' | 'gold'; who?: CharId }
 export interface Quip { key: number; who: CharId; text: string }
 
 /** Punto dello schermo da cui parte l'animazione della ricompensa */
@@ -20,7 +21,8 @@ export function originOf(el: Element): Origin {
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
 
-const rand = <T,>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
+/** Dal livello 4 in su un merge merita il commento di Federica */
+const BIG_MERGE = 4;
 
 export function useGameStore() {
   const [state, setState] = useState<GameState>(loadGame);
@@ -37,11 +39,11 @@ export function useGameStore() {
     setTimeout(() => setFx((l) => l.filter((f) => f.key !== k)), 750);
   }, []);
 
-  const toast = useCallback((text: string, tone: Toast['tone'] = 'info') => {
+  const toast = useCallback((text: string, tone: Toast['tone'] = 'info', who?: CharId) => {
     const k = key.current++;
     // Stesso messaggio già visibile: non lo accumula
-    setToasts((l) => [...l.filter((t) => t.text !== text), { key: k, text, tone }].slice(-3));
-    setTimeout(() => setToasts((l) => l.filter((t) => t.key !== k)), 2800);
+    setToasts((l) => [...l.filter((t) => t.text !== text), { key: k, text, tone, who }].slice(-3));
+    setTimeout(() => setToasts((l) => l.filter((t) => t.key !== k)), who ? 3800 : 2800);
   }, []);
 
   const say = useCallback((who: CharId, text: string) => {
@@ -60,7 +62,11 @@ export function useGameStore() {
 
   const react = useCallback((e: GameEvent, at?: Origin) => {
     switch (e.t) {
-      case 'merge': sfx.merge(e.level); addFx({ kind: 'merge', index: e.index, level: e.level }); break;
+      case 'merge':
+        sfx.merge(e.level);
+        addFx({ kind: 'merge', index: e.index, level: e.level });
+        if (e.level >= BIG_MERGE) toast(rotate(QUOTES.merge), 'info', 'federica');
+        break;
       case 'move': sfx.move(); break;
       case 'spawn':
         sfx.spawn();
@@ -73,18 +79,19 @@ export function useGameStore() {
         break;
       case 'reward': float('coins', e.coins, at); float('stars', e.stars, at); break;
       case 'sell': sfx.coin(); float('coins', e.coins, at); break;
-      case 'order': sfx.deliver(); say(e.who, rand(CHARS[e.who].thanks)); break;
+      case 'order': sfx.deliver(); say(e.who, rotate(CHARS[e.who].thanks)); break;
       case 'levelup': sfx.fanfare(); toast(`Redazione al livello ${e.level}! +${e.coins} monete e un Cofanetto Energia`, 'gold'); break;
       case 'upgrade': {
         sfx.fanfare();
         const stage = STUDIO.find((i) => i.id === e.id)?.stages[e.stage - 1];
         if (stage) say(stage.who, stage.quip);
+        toast(rotate(QUOTES.upgrade), 'info', 'federica');
         break;
       }
-      case 'story': sfx.fanfare(); break;
-      case 'energy': sfx.coin(); float('energy', e.amount, at); break;
-      case 'full': sfx.error(); toast('Griglia piena! Fondi o vendi qualcosa.', 'warn'); break;
-      case 'noenergy': sfx.error(); toast('Energia finita: tocca il fulmine in alto per ricaricare.', 'warn'); break;
+      case 'story': sfx.fanfare(); toast(rotate(QUOTES.story), 'info', 'federica'); break;
+      case 'energy': sfx.coin(); float('energy', e.amount, at); toast(rotate(QUOTES.energy), 'info', 'federica'); break;
+      case 'full': sfx.error(); toast(rotate(QUOTES.full), 'warn', 'federica'); break;
+      case 'noenergy': sfx.error(); toast(rotate(QUOTES.noEnergy), 'warn', 'federica'); break;
       case 'nocoins': sfx.error(); toast('Servono più Monete Audience: consegna qualche ordine!', 'warn'); break;
     }
   }, [addFx, float, say, toast]);
@@ -109,7 +116,7 @@ export function useGameStore() {
     return () => clearInterval(t);
   }, [dispatch]);
 
-  return { state, dispatch, fx, floaters, toasts, quip, toast, dismissQuip: () => setQuip(null) };
+  return { state, dispatch, fx, floaters, toasts, quip, toast, say, dismissQuip: () => setQuip(null) };
 }
 
 export type Game = ReturnType<typeof useGameStore>;

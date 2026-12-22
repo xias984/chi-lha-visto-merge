@@ -44,6 +44,9 @@
 .messages { position: absolute; z-index: 40; left: 12px; right: 12px; top: calc(58px + env(safe-area-inset-top)); display: grid; gap: 7px; justify-items: center; pointer-events: none; }
 .messages.bottom { top: auto; bottom: calc(68px + env(safe-area-inset-bottom)); }
 .toast { padding: 9px 16px; border-radius: 15px; background: #22306e; color: #fff; border: 2px solid #fff; font-weight: 800; font-size: .87rem; text-align: center; box-shadow: 0 6px 16px #0007; animation: drop .3s; }
+.toast.from { display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 7px; text-align: left; line-height: 1.25; }
+.toast.from span { min-width: 0; }
+.toast .portrait { width: 36px; }
 .toast.warn { background: #b23632; }
 .toast.gold { background: linear-gradient(#ffe083, #f3a32c); color: #552b06; border-color: var(--ink); }
 .quip { pointer-events: auto; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 14px 8px 8px; border-radius: 20px; background: #fffaf0; border: 2.5px solid var(--ink); box-shadow: 0 0 0 2px var(--gold), 0 8px 20px #0007; text-align: left; font-size: .9rem; line-height: 1.3; animation: drop .35s; }

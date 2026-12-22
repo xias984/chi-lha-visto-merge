@@ -17,7 +17,7 @@ export function Feedback() {
         ))}
       </div>
       <div className="messages" role="status">
-        {toasts.map((t) => <div key={t.key} className={`toast ${t.tone}`}>{t.text}</div>)}
+        {toasts.map((t) => <div key={t.key} className={`toast ${t.tone}${t.who ? ' from' : ''}`}>{t.who && <Portrait who={t.who} mood={t.tone === 'warn' ? 'surprised' : 'happy'} />}<span>{t.text}</span></div>)}
       </div>
       <div className="messages bottom" role="status">
         {quip && (

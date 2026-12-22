@@ -1,15 +1,16 @@
 import { useLayoutEffect, useState } from 'react';
 import { useGame } from '../hooks/useGame';
+import { QUOTES, rotate } from '../data/quotes';
 import { Portrait } from './icons/Portraits';
 
 const STEPS = [
-  { target: 'orders', title: 'Gli ordini', text: 'Ciao, sono Paola! Qui vedi cosa serve ai colleghi. Quando hai tutto, premi «Consegna!» e guadagni Monete e Stelle Indizio.' },
+  { target: 'orders', title: 'Gli ordini', text: 'Pronto, buonasera, da dove ci chiama? Sono Paola! Qui vedi cosa serve ai colleghi. Quando hai tutto, premi «Consegna!» e guadagni Monete e Stelle Indizio.' },
   { target: 'board', title: 'La griglia', text: 'Trascina un oggetto su uno uguale, oppure toccali uno dopo l’altro, per fonderli. I merge spolverano anche le celle vicine.' },
-  { target: 'energy', title: 'Generatori ed energia', text: 'Tocca due volte un generatore col fulmine per creare oggetti: costa 1 Energia. Per ricaricare, tocca qui.' },
+  { target: 'energy', title: 'Generatori ed energia', text: 'Tocca due volte un generatore col fulmine per creare oggetti: costa 1 Energia. È finita? Andiamo in pubblicità e poi torniamo: per ricaricare, tocca qui.' },
 ];
 
 export function Onboarding() {
-  const { dispatch } = useGame();
+  const { dispatch, toast } = useGame();
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const s = STEPS[step];
@@ -21,7 +22,7 @@ export function Onboarding() {
     return () => window.removeEventListener('resize', measure);
   }, [s.target]);
 
-  const end = () => dispatch({ type: 'onboarded' });
+  const end = () => { dispatch({ type: 'onboarded' }); toast(rotate(QUOTES.welcome), 'info', 'federica'); };
   const next = () => { if (step + 1 < STEPS.length) setStep(step + 1); else end(); };
 
   return (

@@ -3,7 +3,7 @@
 /* Ordini */
 .orders { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .order { position: relative; height: 104px; padding: 5px; border-radius: 15px; background: linear-gradient(#fffaf0, var(--paper)); border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px #fff9, 0 3px 0 #0b1330; overflow: hidden; animation: card-in .4s; display: flex; flex-direction: column; justify-content: space-between; }
-.order-top { display: flex; gap: 6px; align-items: center; }
+.order-top { width: 100%; text-align: left; display: flex; gap: 6px; align-items: center; }
 .order .portrait { width: 38px; }
 .order-meta { min-width: 0; line-height: 1.15; }
 .order-meta b { display: block; font-size: .76rem; white-space: nowrap; }

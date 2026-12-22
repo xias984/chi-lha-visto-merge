@@ -1,5 +1,6 @@
 import { originOf, useGame } from '../hooks/useGame';
 import { CHARS } from '../data/characters';
+import { rotate } from '../data/quotes';
 import { CHAINS } from '../data/items';
 import { matchOrder } from '../utils/engine';
 import { Portrait } from './icons/Portraits';
@@ -7,7 +8,7 @@ import { PieceIcon } from './icons/PieceIcon';
 import { CheckIcon, ClueStarIcon, CoinIcon } from './icons/UiIcons';
 
 export function OrdersBar() {
-  const { state, dispatch } = useGame();
+  const { state, dispatch, say } = useGame();
   return (
     <section className="orders" aria-label="Ordini della redazione" data-tour="orders">
       {state.orders.map((o) => {
@@ -16,13 +17,14 @@ export function OrdersBar() {
         const who = CHARS[o.who];
         return (
           <article key={o.id} className={`order${ready ? ' ready' : ''}`} aria-label={`Ordine di ${who.name}`}>
-            <div className="order-top">
+            <button className="order-top" onClick={() => say(o.who, rotate(who.asks))}
+              aria-label={`Ascolta ${who.name}. Ricompensa: ${o.coins} monete, ${o.stars} stelle`}>
               <Portrait who={o.who} mood={ready ? 'happy' : 'neutral'} />
-              <div className="order-meta">
+              <span className="order-meta">
                 <b>{o.who === 'federica' ? 'Federica' : o.who === 'gino' ? 'Sig. Gino' : who.name}</b>
                 <span><CoinIcon />{o.coins} <ClueStarIcon />{o.stars}</span>
-              </div>
-            </div>
+              </span>
+            </button>
             <div className="wants">
               {o.wants.map((w, i) => (
                 <div key={i} className={`want${cells[i] >= 0 ? ' ok' : ''}`} role="img"
