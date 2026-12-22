@@ -19,6 +19,8 @@
 .settings .row .btn, .confirm .row .btn { flex: 1; }
 .switch { display: flex; align-items: center; justify-content: space-between; text-align: left; padding: 9px 13px; border-radius: 15px; background: #fff; border: 2px solid var(--paper-line); }
 .switch b, .switch small { display: block; }
+.switch-state { font-weight: 800; color: #8a3b34; }
+.switch[aria-checked='true'] .switch-state { color: #2c7a22; }
 .switch > span { flex: 1; min-width: 0; }
 .switch > .ui-svg { flex: none; width: 30px; height: 30px; margin-right: 10px; }
 .switch:disabled { cursor: default; }

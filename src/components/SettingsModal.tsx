@@ -4,7 +4,7 @@ import { CHAPTERS, storyStep } from '../data/story';
 import { useGame } from '../hooks/useGame';
 import { newGame } from '../utils/engine';
 import { downloadSave, parseSave } from '../utils/storage';
-import { bgmTrackFor } from '../utils/puzzleBgm';
+import { bgmTrackFor, puzzleBgm } from '../utils/puzzleBgm';
 import { sfx } from '../utils/sound';
 import { Modal } from './Modal';
 import { MusicIcon, TvPlayIcon } from './icons/UiIcons';
@@ -18,6 +18,20 @@ export function SettingsModal({ onClose, onRules, onIntro, onFinale, onReset }: 
 
   const theme = bgmTrackFor(storyStep(state));
   const musicOn = state.sound && state.bgm;
+
+  // La musica cambia subito, dentro il click: così è istantanea e il browser concede l’avvio
+  const toggleSound = () => {
+    const on = !state.sound;
+    puzzleBgm.setEnabled(on && state.bgm);
+    dispatch({ type: 'sound', on });
+    sfx.coin();
+  };
+  const toggleMusic = () => {
+    const on = !state.bgm;
+    puzzleBgm.setEnabled(on && state.sound);
+    dispatch({ type: 'bgm', on });
+    sfx.coin();
+  };
 
   const readFile = async (f: File | undefined) => {
     if (!f) return;
@@ -46,15 +60,15 @@ export function SettingsModal({ onClose, onRules, onIntro, onFinale, onReset }: 
         </div>
       ) : (
         <div className="settings">
-          <button className="switch" role="switch" aria-checked={state.sound} onClick={() => { dispatch({ type: 'sound', on: !state.sound }); sfx.coin(); }}>
-            <span><b>Effetti sonori</b><small>{state.sound ? 'Attivi' : 'Disattivati: tutto l’audio è muto'}</small></span><i />
+          <button className="switch" role="switch" aria-checked={state.sound} onClick={toggleSound}>
+            <span><b>Effetti sonori</b><small className="switch-state">{state.sound ? 'Attivi' : 'Disattivati: tutto l’audio è muto'}</small></span><i />
           </button>
-          <button className="switch" role="switch" aria-checked={musicOn} disabled={!state.sound} onClick={() => { dispatch({ type: 'bgm', on: !state.bgm }); sfx.coin(); }}>
+          <button className="switch" role="switch" aria-checked={musicOn} disabled={!state.sound} onClick={toggleMusic}>
             <MusicIcon />
             <span>
               <b>Musica puzzle</b>
-              <small>{!state.sound ? 'Muta: riattiva prima gli effetti sonori' : state.bgm ? 'Attiva' : 'Disattivata'}</small>
-              <small>{musicOn ? 'Tema attivo' : 'Tema'}: Puntata {theme.episode} — {theme.title}</small>
+              <small className="switch-state">{!state.sound ? 'Muta: riattiva prima gli effetti sonori' : state.bgm ? 'Attiva' : 'Disattivata'}</small>
+              <small>Tema: Puntata {theme.episode} — {theme.title}</small>
             </span><i />
           </button>
           <button className="btn navy" onClick={onRules}>Regole e catene di merge</button>
