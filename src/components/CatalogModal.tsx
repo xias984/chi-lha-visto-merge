@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CHAINS, CHAIN_IDS } from '../data/items';
 import { useGame } from '../hooks/useGame';
 import { unlockChapter } from '../data/story';
-import { MAX_SLOTS, SHARE_GOAL } from '../utils/engine';
+import { BOOSTER_EVERY, MAX_SLOTS, SHARE_GOAL } from '../utils/engine';
 import { Modal } from './Modal';
 import { PieceIcon } from './icons/PieceIcon';
 import { LockIcon } from './icons/UiIcons';
@@ -17,7 +17,10 @@ const RULES: [string, string][] = [
   ['Segnalazione Flash!', 'Ogni tanto appare una bolla dorata: toccala entro 15 secondi per avere Energia o un oggetto.'],
   ['Share della Puntata', `Ogni ${SHARE_GOAL} ordini consegnati arriva la Busta della Regia, con Energia e Monete.`],
   ['Spolvera', 'Le celle impolverate si liberano con un merge accanto o consegnando un ordine. Più ne apri, più spazio hai.'],
-  ['Faldoni d’Archivio', 'Nei capitoli avanzati arrivano scatole sigillate: si aprono solo con un merge accanto e dentro c’è un pezzo utile. Arrivano solo se hai spazio.'],
+  ['Faldoni d’Archivio', 'Scatole sigillate che si aprono solo con un merge accanto: dentro c’è un pezzo utile. Nei capitoli avanzati ne arrivano altre, ma solo se hai spazio.'],
+  ['Casse Blindate della Regia', 'Servono due merge accanto: il primo le incrina, il secondo le apre. Dentro c’è un pezzo di livello 2, 3 o 4.'],
+  ['Nuova puntata, nuova plancia', 'A ogni capitolo e Puntata Speciale la plancia si rinnova, con più ostacoli. Generatori e pezzi dal livello 4 in su sono al sicuro (se non c’è posto vanno in Archivio), quelli piccoli diventano Monete.'],
+  ['Aiuti dalla Regia', `Ne arriva uno ogni ${BOOSTER_EVERY} ordini e a ogni capitolo: l’Aprifaldone libera una cella, la Pausa Tecnica riattiva i generatori, la Soffiata Esclusiva fa salire un oggetto di un livello.`],
   ['Fai spazio', 'Griglia piena? Seleziona un oggetto e mettilo in Archivio, oppure vendilo se è di livello 2 o più.'],
   ['Archivio', `Conserva gli oggetti che non ti servono subito. Hai due posti gratuiti, e con le Monete arrivi fino a ${MAX_SLOTS}.`],
   ['Potenzia', 'Con le Monete Audience migliori lo Studio TV e guadagni quasi tutte le Stelle Indizio. Completato Studio 3, si apre Piazza di Sera.'],

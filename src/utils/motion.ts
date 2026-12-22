@@ -52,7 +52,9 @@ export function curveFrames(from: Point, to: Point, bend: number, scale: [number
 export const CRATE_DELAY = 550;
 
 export type PieceMotion =
-  | { kind: 'merge' | 'dust' | 'land' | 'recoil' | 'flash' | 'arrive' | 'crate' }
+  | { kind: 'merge' | 'dust' | 'land' | 'recoil' | 'flash' | 'arrive' | 'crate' | 'crack' }
+  /** delay: le celle compaiono a onda, da un angolo all'altro */
+  | { kind: 'deal'; delay: number }
   /** from: spostamento iniziale in celle rispetto alla posizione finale */
   | { kind: 'spawn' | 'slide'; dx: number; dy: number };
 
@@ -98,6 +100,18 @@ export function playPiece(el: HTMLElement, m: PieceMotion): void {
           { transform: 'none', opacity: 1 },
         ],
         { duration: 520, delay: CRATE_DELAY, fill: 'backwards' },
+      );
+      break;
+    case 'deal':
+      el.animate(
+        [{ transform: 'rotateY(90deg) scale(.6)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }],
+        { duration: 380, delay: m.delay, easing: 'ease-out', fill: 'backwards' },
+      );
+      break;
+    case 'crack':
+      el.animate(
+        [{ transform: 'none', filter: 'brightness(2)' }, { transform: 'translateX(-9%) rotate(-7deg)' }, { transform: 'translateX(8%) rotate(6deg)' }, { transform: 'translateX(-5%) rotate(-3deg)' }, { transform: 'none', filter: 'brightness(1)' }],
+        { duration: 420, easing: 'ease-out' },
       );
       break;
     case 'land':

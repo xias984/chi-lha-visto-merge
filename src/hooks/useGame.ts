@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Action, Cell, ChainId, CharId, GameEvent, GameState } from '../types';
 import { CHAINS } from '../data/items';
+import { BOOSTERS } from '../data/boosters';
 import { CHARS } from '../data/characters';
 import { QUOTES, rotate } from '../data/quotes';
 import { isUnlocked, SCENARIOS } from '../data/scenarios';
@@ -12,7 +13,7 @@ import { spell } from '../utils/time';
 
 export interface BoardFx {
   key: number;
-  kind: 'merge' | 'spawn' | 'dust' | 'recoil' | 'land' | 'slide' | 'flash' | 'arrive' | 'crate';
+  kind: 'merge' | 'spawn' | 'dust' | 'recoil' | 'land' | 'slide' | 'flash' | 'arrive' | 'crate' | 'crack' | 'deal';
   index: number;
   /** Cella di partenza, per i pezzi che arrivano da un'altra cella */
   from?: number;
@@ -44,8 +45,10 @@ export function originOf(el: Element): Origin {
 }
 
 /** Quanto resta in scena ogni effetto, se diverso dal valore normale */
-const FX_MS: Partial<Record<BoardFx['kind'], number>> = { dust: 1000, arrive: 3400, crate: 1500 };
+const FX_MS: Partial<Record<BoardFx['kind'], number>> = { dust: 1000, arrive: 3400, crate: 1500, deal: 1000 };
 
+/** Attesa del secondo avviso dopo che la plancia si è rinnovata */
+const NEWS_DELAY = 4300;
 /** Dal livello 4 in su un merge merita il commento di Federica */
 const BIG_MERGE = 4;
 const COMBO_MS = 3500;
@@ -189,10 +192,47 @@ export function useGameStore() {
         addFx({ kind: 'spawn', index: e.to, from: e.from, level: e.level });
         break;
       case 'unseal':
-        sfx.dust();
+        if (e.armored) sfx.unlock(); else sfx.dust();
         addFx({ kind: 'dust', index: e.index, level: 0 });
         if (e.piece.kind === 'gen') { sfx.fanfare(); toast(`Nuovo generatore: ${CHAINS[e.piece.chain].generator.name}!`, 'gold'); }
-        else if (e.crate) toast(`Dal Faldone: ${CHAINS[e.piece.chain].items[e.piece.level - 1].name} (Lv.${e.piece.level})`, 'gold');
+        else if (e.crate || e.armored) toast(`${e.armored ? 'Dalla Cassa Blindata' : 'Dal Faldone'}: ${CHAINS[e.piece.chain].items[e.piece.level - 1].name} (Lv.${e.piece.level})`, 'gold');
+        break;
+      case 'crack':
+        sfx.crack();
+        addFx({ kind: 'crack', index: e.index, level: 0 });
+        toast('Cassa Blindata incrinata: ancora un merge accanto!', 'info', undefined, 'crack');
+        break;
+      case 'boardReset': {
+        e.cells.forEach((index) => addFx({ kind: 'deal', index, level: 0 }));
+        const extra = [
+          e.coins ? `+${e.coins} ${e.coins === 1 ? 'moneta' : 'monete'} per i pezzi piccoli.` : '',
+          e.archived ? `${e.archived} in Archivio.` : '',
+        ].filter(Boolean).join(' ');
+        setTimeout(() => toast(`Nuova puntata in redazione: plancia rinnovata! Generatori e pezzi migliori sono al sicuro. ${extra}`.trim(), 'gold', 'federica', 'reset'), calm);
+        flyReward('coins', e.coins);
+        const news = e.news === 'crates' ? 'Qui c’è qualcosa che non torna… dei Faldoni d’Archivio! Fai un merge accanto per aprirli: dentro c’è un pezzo utile.'
+          : e.news === 'armored' ? 'Beppe ha blindato le casse della Regia! Servono due merge accanto, ma dentro c’è roba buona.'
+            : rotate(QUOTES.story);
+        setTimeout(() => toast(news, 'info', 'federica'), calm + NEWS_DELAY);
+        break;
+      }
+      case 'boosterGain': {
+        const { who, text } = BOOSTERS[e.kind].gain;
+        setTimeout(() => { sfx.gift(); toast(text, 'gold', who); }, calm);
+        break;
+      }
+      case 'boosterUsed':
+        if (e.kind === 'cooldown') {
+          sfx.fanfare();
+          e.cells.forEach((index) => addFx({ kind: 'flash', index, level: 0 }));
+          reward('energy', e.energy, at);
+          toast('Pausa Tecnica: tutti i generatori sono di nuovo in onda!', 'gold', 'beppe');
+        } else if (e.piece) {
+          // Come un merge di alto livello: scoppio con l'anello
+          sfx.merge(e.piece.level);
+          addFx({ kind: 'merge', index: e.cells[0], level: BIG_MERGE });
+          toast(`Soffiata Esclusiva: ${CHAINS[e.piece.chain].items[e.piece.level - 1].name} (Lv.${e.piece.level})!`, 'gold');
+        } else sfx.unlock();
         break;
       case 'generator':
         sfx.arrive();
@@ -225,7 +265,7 @@ export function useGameStore() {
           toast('Nuovo scenario: Piazza di Sera! Ti aspetta nella scheda Studio TV', 'gold', 'marco');
         }, 900);
         break;
-      case 'story': sfx.fanfare(); setTimeout(() => toast(rotate(QUOTES.story), 'info', 'federica'), calm); break;
+      case 'story': sfx.fanfare(); break;
       case 'energy': sfx.coin(); reward('energy', e.amount, at); toast(rotate(QUOTES.energy), 'info', 'federica'); break;
       case 'resting':
         if (e.started) sfx.rest(); else sfx.error();
@@ -263,7 +303,9 @@ export function useGameStore() {
     const merge = events.find((e) => e.t === 'merge');
     if (merge) streak.current = { count, at: now };
     const calm = events.some((e) => e.t === 'generator') ? 3000 : 0;
-    events.forEach((e) => react(e, at, calm));
+    // A fine puntata l'aiuto in regalo aspetta che si sia letto l'avviso della plancia rinnovata
+    const gift = events.some((e) => e.t === 'boardReset') ? calm + NEWS_DELAY : calm;
+    events.forEach((e) => react(e, at, e.t === 'boosterGain' ? gift : calm));
 
     const bubble = flashRef.current;
     if (action.type === 'replace') {

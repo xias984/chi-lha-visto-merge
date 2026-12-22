@@ -269,6 +269,35 @@ export const CHAPTERS: Chapter[] = [
   },
 ];
 
+/* ---------- Stagioni ---------- */
+
+export interface Investigation {
+  id: string;
+  number: number;
+  title: string;
+  subtitle: string;
+  chapters: Chapter[];
+  /** Anticipazione mostrata nella sigla di chiusura */
+  nextTeaser?: { id: string; number: number; title: string; tagline: string; synopsis: string };
+}
+
+export const INVESTIGATIONS: Investigation[] = [
+  {
+    id: 'indagine-1',
+    number: 1,
+    title: 'Il caso della Valigetta Fantasma',
+    subtitle: 'Il Mistero della Valigetta di Studio 3',
+    chapters: CHAPTERS,
+    nextTeaser: {
+      id: 'indagine-2',
+      number: 2,
+      title: 'Il Mistero del Treno delle 23:40',
+      tagline: 'Prossimamente',
+      synopsis: 'Una valigia dimenticata sul binario 7, un biglietto senza ritorno e una telefonata interrotta sul più bello… La redazione sta già preparando i nuovi fascicoli.',
+    },
+  },
+];
+
 /** Numero del capitolo (da 1) che sblocca la catena, 0 se è disponibile dall'inizio */
 export const unlockChapter = (chain: ChainId): number => CHAPTERS.findIndex((c) => c.reward.unlock === chain) + 1;
 

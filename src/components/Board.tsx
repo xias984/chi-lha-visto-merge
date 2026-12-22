@@ -1,22 +1,23 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import type { ChainId, Piece } from '../types';
+import type { BoosterId, ChainId, Piece } from '../types';
 import { FLASH_MS, useBoardFx, useGame, type BoardFx, type Flash } from '../hooks/useGame';
 import { useBoardDrag } from '../hooks/useBoardDrag';
 import { useCountdown } from '../hooks/useCountdown';
 import { useStable } from '../hooks/useStable';
 import { CHAINS, chainStyle } from '../data/items';
-import { COLS, ROWS, canMerge, findPair, wantKey, type DropKind } from '../utils/engine';
+import { COLS, ROWS, canMerge, findPair, isBoosterTarget, wantKey, type DropKind } from '../utils/engine';
 import { playPiece } from '../utils/motion';
 import { clock } from '../utils/time';
+import { ArmoredCrateIcon } from './icons/ArmoredCrateIcon';
 import { FaldoneIcon } from './icons/FaldoneIcon';
 import { PieceIcon } from './icons/PieceIcon';
 import { EnergyIcon, FlashTvIcon, RestIcon } from './icons/UiIcons';
 
-interface Props { selected: number; /** Catena da evidenziare: generatore e pezzi liberi */ guide: ChainId | null; onTap: (i: number) => void; onDrop: (from: number, to: number) => void }
+interface Props { selected: number; /** Catena da evidenziare: generatore e pezzi liberi */ guide: ChainId | null; /** Aiuto di cui si sta scegliendo la cella */ aiming: BoosterId | null; onTap: (i: number) => void; onDrop: (from: number, to: number) => void }
 
 const HINT_MS = 4500;
-const BURSTS: ReadonlySet<BoardFx['kind']> = new Set(['merge', 'dust', 'flash', 'arrive', 'crate']);
+const BURSTS: ReadonlySet<BoardFx['kind']> = new Set(['merge', 'dust', 'flash', 'arrive', 'crate', 'crack']);
 
 const colOf = (i: number) => i % COLS;
 const rowOf = (i: number) => Math.floor(i / COLS);
@@ -25,6 +26,7 @@ const centerStyle = (i: number): CSSProperties => ({ left: `${(colOf(i) + 0.5) *
 function labelOf(p: Piece | null, i: number): string {
   const at = `riga ${rowOf(i) + 1}, colonna ${colOf(i) + 1}`;
   if (!p) return `Cella vuota, ${at}`;
+  if (p.armored) return `Cassa Blindata della Regia${p.armored === 1 ? ' incrinata, 1 merge adiacente' : ', 2 merge adiacenti'} per aprirla, ${at}`;
   if (p.crate) return `Faldone d’Archivio, ${at}`;
   if (p.sealed) return `Cella impolverata, ${at}`;
   return p.kind === 'gen' ? `Generatore ${CHAINS[p.chain].generator.name}, ${at}` : `${CHAINS[p.chain].items[p.level - 1].name}, livello ${p.level}, ${at}`;
@@ -58,14 +60,16 @@ const PieceView = memo(function PieceView({ piece, wanted, fx, hint, index, read
     if (fx.kind === 'spawn' || fx.kind === 'slide') {
       const from = fx.from ?? fx.index;
       playPiece(el.current, { kind: fx.kind, dx: colOf(from) - colOf(fx.index), dy: rowOf(from) - rowOf(fx.index) });
-    } else playPiece(el.current, { kind: fx.kind });
+    } else if (fx.kind === 'deal') playPiece(el.current, { kind: 'deal', delay: (colOf(fx.index) + rowOf(fx.index)) * 45 });
+    else playPiece(el.current, { kind: fx.kind });
   }, [fx]);
 
   const cls = ['piece'];
   let style: CSSProperties | undefined;
   if (piece.kind === 'gen') { cls.push('gen'); style = chainStyle(piece.chain); }
   if (readyAt) cls.push('resting');
-  if (piece.crate) cls.push('crate');
+  if (piece.armored) cls.push('armored');
+  else if (piece.crate) cls.push('crate');
   else if (piece.sealed) cls.push('sealed');
   if (wanted) cls.push('wanted');
   if (hint >= 0) {
@@ -77,10 +81,10 @@ const PieceView = memo(function PieceView({ piece, wanted, fx, hint, index, read
   }
   return (
     <div className={cls.join(' ')} style={style} ref={el}>
-      {piece.crate ? <FaldoneIcon /> : <PieceIcon chain={piece.chain} level={piece.level} />}
+      {piece.armored ? <ArmoredCrateIcon cracked={piece.armored === 1} /> : piece.crate ? <FaldoneIcon /> : <PieceIcon chain={piece.chain} level={piece.level} />}
       {piece.kind === 'item' && !piece.sealed && <span className={`lv lv${piece.level}`}>Lv.{piece.level}</span>}
       {piece.kind === 'gen' && !piece.sealed && (readyAt ? <RestVeil until={readyAt} /> : <span className="bolt"><EnergyIcon /></span>)}
-      {piece.sealed && !piece.crate && (
+      {piece.sealed && !piece.crate && !piece.armored && (
         <svg className="dust" viewBox="0 0 64 64" aria-hidden="true">
           <path d="M0 0h26Q4 5 0 28zM64 64H40q19-3 24-24z" fill="#efe6d6" opacity=".55" />
           <path d="M0 0 25 25M0 13q11 0 13-13M0 25Q22 22 25 0M64 64 42 42M64 53q-10 1-11 11M64 43q-19 3-21 21" fill="none" stroke="#fffaf0" strokeWidth="1.7" opacity=".9" />
@@ -103,12 +107,14 @@ interface CellProps {
   wanted: boolean;
   hint: number;
   guided: boolean;
+  /** Bersaglio valido per l'aiuto in uso */
+  target: boolean;
   readyAt: number;
   fx?: BoardFx;
   onTap: (i: number) => void;
 }
 
-const BoardCell = memo(function BoardCell({ index, piece, selected, lit, match, lifted, over, wanted, hint, guided, readyAt, fx, onTap }: CellProps) {
+const BoardCell = memo(function BoardCell({ index, piece, selected, lit, match, lifted, over, wanted, hint, guided, target, readyAt, fx, onTap }: CellProps) {
   const cls = ['cell'];
   if ((index + rowOf(index)) % 2) cls.push('alt');
   if (lit) cls.push('selected');
@@ -116,10 +122,11 @@ const BoardCell = memo(function BoardCell({ index, piece, selected, lit, match, 
   if (lifted) cls.push('lifted');
   if (over) cls.push(`over-${over}`);
   if (guided && piece) cls.push(piece.kind === 'gen' ? 'guide-gen' : 'guide-item');
+  if (target) cls.push('target');
   // La cella è un contesto di sovrapposizione: chi si anima deve stare sopra le vicine
   if (fx || hint >= 0) cls.push('busy');
   return (
-    <div className={cls.join(' ')} style={guided && piece ? chainStyle(piece.chain) : undefined} data-cell={index} role="button" tabIndex={0} aria-label={`${labelOf(piece, index)}${readyAt ? ', a riposo' : ''}`} aria-pressed={selected}
+    <div className={cls.join(' ')} style={guided && piece ? chainStyle(piece.chain) : undefined} data-cell={index} role="button" tabIndex={0} aria-label={`${labelOf(piece, index)}${readyAt ? ', a riposo' : ''}${target ? ', bersaglio valido' : ''}`} aria-pressed={selected}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(index); } }}>
       {piece && <PieceView key={piece.id} piece={piece} wanted={wanted} fx={fx} hint={hint} index={index} readyAt={readyAt} />}
     </div>
@@ -160,13 +167,13 @@ function FlashBubble({ flash, onPop }: { flash: Flash; onPop: () => void }) {
   );
 }
 
-export function Board({ selected, guide, onTap, onDrop }: Props) {
+export function Board({ selected, guide, aiming, onTap, onDrop }: Props) {
   const { state } = useGame();
   const { fx, flash, popFlash } = useBoardFx();
   const { board, orders, genState } = state;
   const gridRef = useRef<HTMLDivElement>(null);
   const tap = useStable(onTap);
-  const { drag, ghostRef, ghostTransform, handlers } = useBoardDrag({ gridRef, board, onTap, onDrop });
+  const { drag, ghostRef, ghostTransform, handlers } = useBoardDrag({ gridRef, board, locked: aiming !== null, onTap, onDrop });
   const wanted = useMemo(() => new Set(orders.flatMap((o) => o.wants.map(wantKey))), [orders]);
   const fxAt = useMemo(() => new Map(fx.map((f) => [f.index, f])), [fx]);
   const active = drag ? board[drag.from] : selected >= 0 ? board[selected] : null;
@@ -178,15 +185,15 @@ export function Board({ selected, guide, onTap, onDrop }: Props) {
   const dragging = drag !== null;
   useEffect(() => {
     setHint(null);
-    if (dragging || guide) return;
+    if (dragging || guide || aiming) return;
     const t = setTimeout(() => setHint(findPair(board, wanted)), HINT_MS);
     return () => clearTimeout(t);
-  }, [board, wanted, selected, dragging, touches, guide]);
+  }, [board, wanted, selected, dragging, touches, guide, aiming]);
 
   return (
     <div className="board-wrap">
       <div className="board" data-tour="board">
-        <div className="grid" ref={gridRef} role="group" aria-label="Griglia di merge 6 per 7" {...handlers}
+        <div className={`grid${aiming ? ' aiming' : ''}`} ref={gridRef} role="group" aria-label="Griglia di merge 6 per 7" {...handlers}
           onPointerDownCapture={() => setTouches((n) => n + 1)}>
           {board.map((p, i) => (
             <BoardCell key={i} index={i} piece={p}
@@ -198,6 +205,7 @@ export function Board({ selected, guide, onTap, onDrop }: Props) {
               wanted={!!p && !p.sealed && p.kind === 'item' && wanted.has(wantKey(p))}
               hint={hint ? (hint[0] === i ? hint[1] : hint[1] === i ? hint[0] : -1) : -1}
               guided={!!guide && p?.chain === guide && (p.kind === 'gen' || !p.sealed)}
+              target={aiming !== null && isBoosterTarget(aiming, p)}
               readyAt={(p?.kind === 'gen' && !p.sealed && genState[p.chain]?.readyAt) || 0}
               fx={fxAt.get(i)}
               onTap={tap} />

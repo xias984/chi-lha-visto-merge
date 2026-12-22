@@ -10,6 +10,8 @@ const SNAP = 0.3;
 interface Options {
   gridRef: RefObject<HTMLDivElement | null>;
   board: Cell[];
+  /** Scelta del bersaglio di un aiuto: si tocca soltanto, niente trascinamento */
+  locked: boolean;
   onTap: (index: number) => void;
   onDrop: (from: number, to: number) => void;
 }
@@ -52,7 +54,7 @@ function targetAt(board: Cell[], p: Press, x: number, y: number): { over: number
 }
 
 /** Gestisce tap e trascinamento con un solo flusso di Pointer Events. */
-export function useBoardDrag({ gridRef, board, onTap, onDrop }: Options) {
+export function useBoardDrag({ gridRef, board, locked, onTap, onDrop }: Options) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
   const press = useRef<Press | null>(null);
@@ -102,7 +104,7 @@ export function useBoardDrag({ gridRef, board, onTap, onDrop }: Options) {
     },
     onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
       const p = press.current;
-      if (!p || p.pointer !== e.pointerId) return;
+      if (!p || p.pointer !== e.pointerId || locked) return;
       if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) < THRESHOLD) return;
       p.moved = true;
       const piece = board[p.from];
@@ -117,6 +119,11 @@ export function useBoardDrag({ gridRef, board, onTap, onDrop }: Options) {
       if (!p || p.pointer !== e.pointerId) return;
       // L'oggetto potrebbe essere cambiato durante il gesto
       if ((board[p.from]?.id ?? null) !== p.id) { reset(); return; }
+      if (locked) {
+        reset();
+        if (cellAt(p.rect, e.clientX, e.clientY) === p.from) onTap(p.from);
+        return;
+      }
       if (!p.moved) { reset(); onTap(p.from); return; }
       const { over, kind } = targetAt(board, p, e.clientX, e.clientY);
       if (kind === 'none') { springBack(p); return; }

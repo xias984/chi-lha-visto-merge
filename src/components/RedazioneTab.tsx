@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { ChainId, Want } from '../types';
+import type { BoosterId, ChainId, Want } from '../types';
 import { MAX_LEVEL } from '../data/items';
 import { originOf, useGame } from '../hooks/useGame';
-import { canMerge, dropKind, tankOf } from '../utils/engine';
+import { canMerge, dropKind, isBoosterTarget, tankOf } from '../utils/engine';
 import { sfx } from '../utils/sound';
 import { OrdersBar } from './OrdersBar';
 import { ShareBar } from './ShareBar';
@@ -10,6 +10,7 @@ import { Board } from './Board';
 import { ItemBar } from './ItemBar';
 import { RecipeSheet } from './RecipeSheet';
 import { ArchiveButton, ArchiveModal } from './ArchiveModal';
+import { BoostersButton, BoostersModal, TargetBar } from './BoostersModal';
 
 /** Per quanto la catena resta evidenziata sulla griglia dopo aver chiuso la ricetta */
 const GUIDE_MS = 2500;
@@ -23,6 +24,18 @@ export function RedazioneTab({ onCatalog, onRules, onIntro }: { onCatalog: () =>
 
   const [recipe, setRecipe] = useState<Want | null>(null);
   const [archive, setArchive] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const [aim, setAim] = useState<BoosterId | null>(null);
+  // Se nel frattempo l'aiuto o i bersagli finiscono, la scelta si chiude da sola
+  const aiming = aim && state.boosters[aim] > 0 && board.some((p) => isBoosterTarget(aim, p)) ? aim : null;
+  const startBooster = (kind: BoosterId) => {
+    setDrawer(false);
+    if (kind === 'cooldown') { dispatch({ type: 'useBooster', kind }); return; }
+    sfx.tap();
+    setSelectedId(null);
+    setGuide(null);
+    setAim(kind);
+  };
   const [guide, setGuide] = useState<ChainId | null>(null);
   useEffect(() => {
     if (recipe || !guide) return;
@@ -39,6 +52,13 @@ export function RedazioneTab({ onCatalog, onRules, onIntro }: { onCatalog: () =>
   };
 
   const tap = (i: number) => {
+    if (aiming) {
+      // Fuori bersaglio si resta in modalità: le celle valide sono evidenziate
+      if (!isBoosterTarget(aiming, board[i])) { sfx.error(); return; }
+      dispatch({ type: 'useBooster', kind: aiming, index: i });
+      setAim(null);
+      return;
+    }
     const target = board[i];
     const current = selected >= 0 ? board[selected] : null;
     if (current && selected !== i) {
@@ -60,10 +80,11 @@ export function RedazioneTab({ onCatalog, onRules, onIntro }: { onCatalog: () =>
       <OrdersBar onRecipe={openRecipe} />
       <div className="share-row">
         <ShareBar />
+        <BoostersButton onOpen={() => { sfx.tap(); setAim(null); setDrawer(true); }} />
         <ArchiveButton onOpen={() => { sfx.tap(); setArchive(true); }} />
       </div>
-      <Board selected={selected} guide={guide} onTap={tap} onDrop={(from, to) => drop(from, to)} />
-      <ItemBar
+      <Board selected={selected} guide={guide} aiming={aiming} onTap={tap} onDrop={(from, to) => drop(from, to)} />
+      {aiming ? <TargetBar kind={aiming} onCancel={() => { sfx.tap(); setAim(null); }} /> : <ItemBar
         piece={piece}
         tank={piece?.kind === 'gen' && !piece.sealed ? tankOf(state, piece.chain, Date.now()) : null}
         onGenerate={() => dispatch({ type: 'generate', index: selected })}
@@ -79,7 +100,8 @@ export function RedazioneTab({ onCatalog, onRules, onIntro }: { onCatalog: () =>
         onCatalog={onCatalog}
         onRules={onRules}
         onIntro={onIntro}
-      />
+      />}
+      {drawer && <BoostersModal onUse={startBooster} onClose={() => setDrawer(false)} />}
       {archive && <ArchiveModal onClose={() => setArchive(false)} />}
       {recipe && <RecipeSheet want={recipe} onClose={() => setRecipe(null)} />}
     </div>

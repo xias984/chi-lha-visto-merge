@@ -6,6 +6,8 @@ export type StudioId = 'scrivania' | 'schermo' | 'bacheca' | 'centralino' | 'luc
 export type PiazzaId = 'inviato' | 'telecamera' | 'fari' | 'furgone' | 'bar' | 'edicola' | 'balconi';
 export type ScenarioId = 'studio' | 'piazza';
 export type UpgradeId = StudioId | PiazzaId;
+/** Aiuti dalla Regia: Aprifaldone, Pausa Tecnica, Soffiata Esclusiva */
+export type BoosterId = 'opener' | 'cooldown' | 'upgrade';
 export type TabId = 'redazione' | 'studio' | 'indagine';
 
 export interface Piece {
@@ -18,6 +20,8 @@ export interface Piece {
   sealed?: boolean;
   /** Faldone d'Archivio: cella sigillata arrivata a partita in corso, si apre solo con un merge adiacente */
   crate?: boolean;
+  /** Cassa Blindata della Regia: merge adiacenti che mancano per aprirla (2 intatta, 1 incrinata). È sempre anche sealed */
+  armored?: number;
 }
 
 export type Cell = Piece | null;
@@ -93,6 +97,12 @@ export interface GameState {
   onboarded: boolean;
   /** La sigla d’apertura è già andata in onda */
   introSeen: boolean;
+  /** La sigla di chiusura dell’Indagine 1 è già andata in onda */
+  finaleSeen: boolean;
+  /** Aiuti dalla Regia disponibili */
+  boosters: Record<BoosterId, number>;
+  /** Ordini consegnati dall’ultimo aiuto periodico */
+  boosterTick: number;
 }
 
 export type Action =
@@ -119,6 +129,9 @@ export type Action =
   | { type: 'sound'; on: boolean }
   | { type: 'onboarded' }
   | { type: 'introSeen' }
+  | { type: 'finaleSeen' }
+  /** index: cella bersaglio, non serve per la Pausa Tecnica */
+  | { type: 'useBooster'; kind: BoosterId; index?: number }
   | { type: 'replace'; state: GameState };
 
 export type GameEvent =
@@ -128,7 +141,14 @@ export type GameEvent =
   | { t: 'flash'; index: number; energy: number; piece: Piece | null }
   | { t: 'busta'; energy: number; coins: number }
   | { t: 'spawn'; from: number; to: number; level: number }
-  | { t: 'unseal'; index: number; piece: Piece; crate: boolean }
+  | { t: 'unseal'; index: number; piece: Piece; crate: boolean; armored: boolean }
+  /** Una Cassa Blindata ha ceduto a metà: le manca un merge */
+  | { t: 'crack'; index: number }
+  /** Plancia rinnovata a fine puntata. cells: ostacoli, coins: rimborso, archived: pezzi finiti in Archivio */
+  | { t: 'boardReset'; cells: number[]; coins: number; archived: number; news: 'crates' | 'armored' | null }
+  | { t: 'boosterGain'; kind: BoosterId }
+  /** cells: celle su cui l’aiuto ha avuto effetto */
+  | { t: 'boosterUsed'; kind: BoosterId; cells: number[]; energy: number; piece: Piece | null }
   /** Un generatore nuovo è atterrato sulla plancia */
   | { t: 'generator'; index: number; chain: ChainId }
   | { t: 'crates'; cells: number[]; first: boolean }

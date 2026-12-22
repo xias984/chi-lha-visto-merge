@@ -1,5 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../hooks/useGame';
+import { useTakeover } from '../hooks/useTakeover';
+import { INVESTIGATIONS } from '../data/story';
 import { IntroAudio, type VoiceStatus } from '../utils/introAudio';
 import { clueArt, SoundIcon } from './icons/UiIcons';
 import { Portrait } from './icons/Portraits';
@@ -12,6 +14,9 @@ const LAST = AUTO_MS.length;
 const AFTER_VOICE_MS = 800;
 /** Le 21:20:00, in secondi */
 const ON_AIR = (21 * 60 + 20) * 60;
+
+const [SEASON] = INVESTIGATIONS;
+const SEASON_TAG = `INDAGINE ${SEASON.number} • CAPITOLI 1–${SEASON.chapters.length}`;
 
 const two = (n: number) => String(n).padStart(2, '0');
 
@@ -38,6 +43,7 @@ function Logo() {
         <h1><span>CHI L’HA</span> <span>VISTO?</span></h1>
         <p className="intro-brand">REDAZIONE MERGE</p>
       </div>
+      <div className="intro-case"><span>{SEASON_TAG}</span><b>{SEASON.title.toUpperCase()}</b></div>
       <p className="intro-credit">In diretta dallo Studio 3 • Un programma a cura della Redazione (e della Moka)</p>
     </>
   );
@@ -105,19 +111,7 @@ export function ShowIntro({ onClose }: { onClose: () => void }) {
 
   useEffect(() => audio.current?.sync(step, state.sound), [step, state.sound]);
 
-  // Il gioco sotto la sigla non deve ricevere il focus. Layout effect: si riattiva prima che la guida prenda il suo
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el?.parentElement) return;
-    const before = document.activeElement;
-    const behind = [...el.parentElement.children].filter((c) => c !== el && !c.hasAttribute('inert'));
-    behind.forEach((c) => c.setAttribute('inert', ''));
-    el.focus();
-    return () => {
-      behind.forEach((c) => c.removeAttribute('inert'));
-      if (before instanceof HTMLElement && before !== document.body) before.focus();
-    };
-  }, []);
+  useTakeover(box);
 
   useEffect(() => {
     // Finché la conduttrice parla non si cambia quadro
@@ -144,6 +138,7 @@ export function ShowIntro({ onClose }: { onClose: () => void }) {
         <div className="intro-rec">
           <svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="5" fill="#ff5a4d" /></svg>REC · IN ONDA — STUDIO 3
           <Timecode />
+          {step > 0 && <span className="intro-season">{SEASON_TAG}</span>}
         </div>
         <button className="intro-sound" role="switch" aria-checked={state.sound} aria-label="Audio" onClick={toggleSound}><SoundIcon on={state.sound} /></button>
         <button className="intro-skip" onClick={end}>Salta sigla</button>

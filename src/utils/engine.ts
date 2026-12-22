@@ -1,6 +1,7 @@
-import type { Action, Cell, ChainId, GameEvent, GameState, GenTank, Order, Piece, Style, Want } from '../types';
+import type { Action, BoosterId, Cell, ChainId, GameEvent, GameState, GenTank, Order, Piece, Style, Want } from '../types';
 import { CHAIN_IDS, MAX_LEVEL, SELL_VALUE } from '../data/items';
 import { CHAR_IDS } from '../data/characters';
+import { BOOSTER_IDS } from '../data/boosters';
 import { isUnlocked, SCENARIOS, stageOf } from '../data/scenarios';
 import { CHAPTERS, specialCost, specialReward, storyStep } from '../data/story';
 import { localDay } from './time';
@@ -28,6 +29,12 @@ export const SLOT_COSTS = [80, 150, 260, 420, 650, 950, 1350, 1850];
 export const MAX_SLOTS = FREE_SLOTS + SLOT_COSTS.length;
 /** Prezzo del prossimo posto in Archivio, undefined se sono già tutti sbloccati */
 export const slotCost = (slots: number): number | undefined => SLOT_COSTS[slots - FREE_SLOTS];
+/** Aiuti dalla Regia: uno ogni tanti ordini, energia della Pausa Tecnica e fortuna nella Busta */
+export const BOOSTER_EVERY = 5;
+export const PAUSE_ENERGY = 15;
+const BUSTA_BOOSTER_CHANCE = 0.12;
+/** Dotazione iniziale: un Aprifaldone di benvenuto */
+export const START_BOOSTERS: Readonly<Record<BoosterId, number>> = { opener: 1, cooldown: 0, upgrade: 0 };
 const comboCoins = (count: number) => (count < COMBO_MIN ? 0 : count < 5 ? 2 : 3);
 
 export const xpNeeded = (level: number) => 50 + 35 * (level - 1);
@@ -98,6 +105,7 @@ export function newGame(now: number): GameState {
     piazza: { inviato: 0, telecamera: 0, fari: 0, furgone: 0, bar: 0, edicola: 0, balconi: 0 }, piazzaSeen: false, scenario: 'studio',
     chapter: 0, specials: 0, postponed: -1, crateTick: 0, cratesSeen: false, share: 0,
     archive: [], archiveSlots: FREE_SLOTS, genState: {}, refillDay: '', refillCount: 0, style: { intuito: 0, ironia: 0 }, sound: true, onboarded: false, introSeen: false,
+    finaleSeen: false, boosters: { ...START_BOOSTERS }, boosterTick: 0,
   };
 }
 
@@ -273,6 +281,69 @@ const CRATE_MAX = 4;
 const crateEvery = (chapter: number) => (chapter < 6 ? 5 : 4);
 const crateCount = (chapter: number, rng: Rng) => (chapter < 5 ? 1 : chapter < CHAPTERS.length ? (rng() < 0.5 ? 1 : 2) : 2);
 
+/* ---------- Plancia rinnovata a fine puntata ---------- */
+
+/** Celle aperte che restano sempre vuote sulla plancia nuova, per non bloccare mai la partita */
+export const RENEW_KEEP_EMPTY = 8;
+/** Da questo livello in su un pezzo non si perde mai: resta sulla plancia o va in Archivio */
+const PRECIOUS = 4;
+/** Pezzi di livello basso che si conservano, se c'è posto. Gli altri diventano monete (indice = livello) */
+const KEEP_LOW = 2;
+const REFUND = [0, 1, 2, 4];
+
+interface BoardPlan {
+  crates: number;
+  armored: number;
+  /** "." cella aperta, "x" ostacolo. Le celle aperte sono sempre tutte collegate tra loro */
+  map: string[];
+}
+/** Una mappa per ogni capitolo completato: l'ultima vale anche per i successivi e per le Puntate Speciali */
+const PLANS: BoardPlan[] = [
+  { crates: 2, armored: 0, map: ['xxxxxx', 'x....x', 'x....x', '......', 'x....x', 'x....x', 'xxxxxx'] },
+  { crates: 4, armored: 2, map: ['xxxxxx', 'xx...x', 'x....x', '......', 'x....x', 'x...xx', 'xxxxxx'] },
+  { crates: 5, armored: 4, map: ['xxxxxx', 'xx..xx', 'x....x', '......', 'x....x', 'xx..xx', 'xxxxxx'] },
+  // Da qui la plancia si spezza in corridoi e isole
+  { crates: 5, armored: 6, map: ['xxxxxx', 'x..x.x', 'x....x', 'x..x..', 'x...xx', 'x.x..x', 'xxxxxx'] },
+  { crates: 5, armored: 8, map: ['xxxxxx', 'xx.x.x', 'x....x', 'x..x..', 'x....x', 'x.x.xx', 'xxxxxx'] },
+];
+
+function shuffle<T>(list: T[], rng: Rng): T[] {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** Celle aperte (dal centro verso i bordi) e ostacoli (prima quelli raggiungibili subito da un merge). */
+function planCells({ map }: BoardPlan, rng: Rng): { open: number[]; walls: number[] } {
+  // Specchiata metà delle volte: anche le Puntate Speciali cambiano un po'
+  const flip = rng() < 0.5;
+  const cells = map.flatMap((row) => (flip ? [...row].reverse() : [...row]));
+  const fromCentre = (i: number) => (i % COLS - (COLS - 1) / 2) ** 2 + (Math.floor(i / COLS) - (ROWS - 1) / 2) ** 2;
+  const open = cells.flatMap((c, i) => (c === '.' ? [i] : [])).sort((a, b) => fromCentre(a) - fromCentre(b));
+  const walls = shuffle(cells.flatMap((c, i) => (c === '.' ? [] : [i])), rng);
+  const near = (i: number) => neighbours(i).some((n) => cells[n] === '.');
+  return { open, walls: [...walls.filter(near), ...walls.filter((i) => !near(i))] };
+}
+
+/* ---------- Aiuti dalla Regia ---------- */
+
+/** Cella che si apre solo con dei merge o con l'Aprifaldone */
+const isBlocked = (p: Piece) => p.sealed === true || p.crate === true || (p.armored ?? 0) > 0;
+
+/** L'aiuto può essere usato su questa cella? La Pausa Tecnica non ha bersagli. */
+export function isBoosterTarget(kind: BoosterId, p: Cell): boolean {
+  if (!p || kind === 'cooldown') return false;
+  if (kind === 'opener') return isBlocked(p);
+  return p.kind === 'item' && !isBlocked(p) && p.level < MAX_LEVEL;
+}
+
+/** Aiuto in regalo per ogni capitolo completato: Aprifaldone e Soffiata si alternano, l'ultimo porta la Pausa Tecnica */
+const chapterBooster = (index: number): BoosterId =>
+  index >= CHAPTERS.length - 1 ? 'cooldown' : index % 2 ? 'upgrade' : 'opener';
+
 /* ---------- Riduttore ---------- */
 
 export interface Result {
@@ -288,27 +359,82 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
   const s: GameState = { ...prev };
   const done = (): Result => ({ state: s, events });
 
+  /** Libera del tutto una cella bloccata, qualunque sia l'ostacolo */
   const unseal = (i: number) => {
     const p = s.board[i];
-    if (!p?.sealed) return;
+    if (!p || !isBlocked(p)) return;
     const open: Piece = { id: p.id, kind: p.kind, chain: p.chain, level: p.level };
     s.board[i] = open;
-    events.push({ t: 'unseal', index: i, piece: open, crate: p.crate === true });
+    events.push({ t: 'unseal', index: i, piece: open, crate: p.crate === true, armored: (p.armored ?? 0) > 0 });
   };
-  /** Rende disponibile una catena. Restituisce true se sulla plancia compare un generatore nuovo. */
-  const unlockChain = (chain: ChainId): boolean => {
-    if (!s.unlockedChains.includes(chain)) s.unlockedChains = [...s.unlockedChains, chain];
-    const at = s.board.findIndex((p) => p?.kind === 'gen' && p.chain === chain);
-    if (at >= 0) {
-      // Partite iniziate con le vecchie regole: il generatore c'è già, al massimo è sotto la polvere
-      if (!s.board[at]?.sealed) return false;
-      unseal(at);
-      return true;
+  /** Un merge accanto: la Cassa Blindata intatta si incrina, tutto il resto si apre */
+  const nudge = (i: number) => {
+    const p = s.board[i];
+    if ((p?.armored ?? 0) > 1) {
+      s.board[i] = { ...(p as Piece), armored: 1 };
+      events.push({ t: 'crack', index: i });
+    } else unseal(i);
+  };
+  const giveBooster = (kind: BoosterId) => {
+    s.boosters = { ...s.boosters, [kind]: s.boosters[kind] + 1 };
+    events.push({ t: 'boosterGain', kind });
+  };
+  /** Aiuto periodico: i tre si alternano, ma l'Aprifaldone salta il turno se non c'è nulla da aprire */
+  const periodicBooster = () => {
+    const turn = Math.floor(s.ordersDone / BOOSTER_EVERY) % BOOSTER_IDS.length;
+    const kind = BOOSTER_IDS[turn];
+    const useless = kind === 'opener' && !s.board.some((p) => isBoosterTarget('opener', p));
+    giveBooster(useless ? BOOSTER_IDS[(turn + 1) % BOOSTER_IDS.length] : kind);
+  };
+  /**
+   * Nuova puntata: ridisegna la plancia con la mappa del capitolo. I generatori (compreso quello appena sbloccato)
+   * vanno al centro, i pezzi preziosi restano o finiscono in Archivio, quelli piccoli diventano monete.
+   */
+  const renewBoard = (unlock?: ChainId) => {
+    const old = s.board.filter((p) => p !== null);
+    const gens: Piece[] = old.filter((p) => p.kind === 'gen').map(({ id, kind, chain, level }) => ({ id, kind, chain, level }));
+    // Partite iniziate con le vecchie regole: il generatore può esserci già, anche sotto la polvere
+    const known = old.find((p) => p.kind === 'gen' && p.chain === unlock);
+    if (unlock) {
+      if (!s.unlockedChains.includes(unlock)) s.unlockedChains = [...s.unlockedChains, unlock];
+      if (!known) gens.push({ id: s.nextId++, kind: 'gen', chain: unlock, level: 0 });
     }
-    const index = generatorCell(s.board, s.orders);
-    s.board[index] = { id: s.nextId++, kind: 'gen', chain, level: 0 };
-    events.push({ t: 'generator', index, chain });
-    return true;
+
+    const plan = PLANS[Math.min(s.chapter, PLANS.length) - 1];
+    const { open, walls } = planCells(plan, rng);
+    const wanted = new Set(s.orders.flatMap((o) => o.wants.map(wantKey)));
+    const asked = (p: Piece) => (wanted.has(wantKey(p)) ? 1 : 0);
+    const items = old.filter((p) => p.kind === 'item' && !isBlocked(p));
+    const high = items.filter((p) => p.level >= PRECIOUS).sort((a, b) => asked(b) - asked(a) || b.level - a.level);
+    const low = items.filter((p) => p.level < PRECIOUS).sort((a, b) => b.level - a.level || asked(b) - asked(a));
+    const room = open.length - gens.length - RENEW_KEEP_EMPTY;
+    const stay = high.slice(0, room);
+    const archived = high.slice(room);
+    const lowRoom = Math.min(KEEP_LOW, room - stay.length);
+    stay.push(...low.slice(0, lowRoom));
+    const coins = low.slice(lowRoom).reduce((sum, p) => sum + REFUND[p.level], 0);
+
+    const board: Cell[] = Array.from({ length: SIZE }, () => null);
+    gens.forEach((p, i) => { board[open[i]] = p; });
+    // I pezzi conservati stanno ai margini: attorno ai generatori resta spazio
+    stay.forEach((p, i) => { board[open[open.length - 1 - i]] = p; });
+    const chains = gens.map((p) => p.chain);
+    walls.forEach((cell, i) => {
+      const base = { id: s.nextId++, kind: 'item', chain: pick(chains, rng), sealed: true } as const;
+      if (i < plan.armored) board[cell] = { ...base, level: pick([2, 3, 4], rng), armored: 2 };
+      else if (i < plan.armored + plan.crates) board[cell] = { ...base, level: pick([1, 2, 2, 3], rng), crate: true };
+      else board[cell] = { ...base, level: pick([1, 1, 1, 2, 2, 3], rng) };
+    });
+
+    s.board = board;
+    s.archive = [...s.archive, ...archived];
+    s.coins += coins;
+    s.crateTick = 0;
+    const news = !s.cratesSeen ? 'crates' : s.chapter === 2 ? 'armored' : null;
+    s.cratesSeen = true;
+    events.push({ t: 'boardReset', cells: walls, coins, archived: archived.length, news });
+    if (!unlock || (known && !known.sealed)) return;
+    events.push({ t: 'generator', index: board.findIndex((p) => p?.kind === 'gen' && p.chain === unlock), chain: unlock });
   };
   /** Pezzo in omaggio di livello 1-2, se possibile di una catena richiesta da un ordine */
   const usefulPiece = (): Piece => {
@@ -407,7 +533,7 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
         s.coins += bonus;
         events.push({ t: 'combo', index: to, count: action.combo ?? 1, coins: bonus });
       }
-      neighbours(to).forEach(unseal);
+      neighbours(to).forEach(nudge);
       return done();
     }
 
@@ -457,9 +583,9 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
       s.share += 1;
       events.push({ t: 'order', who: order.who }, { t: 'reward', coins: order.coins, stars: order.stars });
       // Ogni consegna spolvera una cella, partendo dai generatori ancora coperti delle vecchie partite.
-      // I Faldoni no: si aprono solo con un merge accanto.
+      // Faldoni e Casse Blindate no: si aprono solo con un merge accanto o con l'Aprifaldone.
       const covered = s.board.findIndex((p) => p?.sealed && p.kind === 'gen');
-      const dusty = covered >= 0 ? covered : s.board.findIndex((p) => p?.sealed && !p.crate);
+      const dusty = covered >= 0 ? covered : s.board.findIndex((p) => p?.sealed && !p.crate && !p.armored);
       if (dusty >= 0) unseal(dusty);
       addXp(order.xp);
       const others = s.orders.filter((_, i) => i !== at);
@@ -468,6 +594,11 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
       if (s.chapter >= CRATES_FROM) {
         s.crateTick += 1;
         if (s.crateTick >= crateEvery(s.chapter)) dropCrates();
+      }
+      s.boosterTick += 1;
+      if (s.boosterTick >= BOOSTER_EVERY) {
+        s.boosterTick = 0;
+        periodicBooster();
       }
       return done();
     }
@@ -478,6 +609,33 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
       s.energy += BUSTA_ENERGY;
       s.coins += BUSTA_COINS;
       events.push({ t: 'busta', energy: BUSTA_ENERGY, coins: BUSTA_COINS });
+      if (rng() < BUSTA_BOOSTER_CHANCE) giveBooster(pick(BOOSTER_IDS, rng));
+      return done();
+    }
+
+    case 'useBooster': {
+      const { kind, index = -1 } = action;
+      if (s.boosters[kind] < 1) return same;
+      const target = s.board[index] ?? null;
+      if (kind !== 'cooldown' && !isBoosterTarget(kind, target)) return same;
+      s.boosters = { ...s.boosters, [kind]: s.boosters[kind] - 1 };
+      if (kind === 'cooldown') {
+        s.genState = {};
+        s.energy += PAUSE_ENERGY;
+        const cells = s.board.flatMap((p, i) => (p?.kind === 'gen' && !p.sealed ? [i] : []));
+        events.push({ t: 'boosterUsed', kind, cells, energy: PAUSE_ENERGY, piece: null });
+        return done();
+      }
+      s.board = [...s.board];
+      if (kind === 'opener') {
+        events.push({ t: 'boosterUsed', kind, cells: [index], energy: 0, piece: null });
+        unseal(index);
+        return done();
+      }
+      const { chain, level } = target as Piece;
+      const piece: Piece = { id: s.nextId++, kind: 'item', chain, level: level + 1 };
+      s.board[index] = piece;
+      events.push({ t: 'boosterUsed', kind, cells: [index], energy: 0, piece });
       return done();
     }
 
@@ -581,15 +739,10 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
       s.chapter += 1;
       s.coins += ch.reward.coins;
       s.chests += ch.reward.chests;
-      s.board = [...s.board];
       addStyle(action.picks);
       events.push({ t: 'story' }, { t: 'reward', coins: ch.reward.coins, stars: 0 });
-      const arrived = ch.reward.unlock !== undefined && unlockChain(ch.reward.unlock);
-      if (s.chapter >= CRATES_FROM) {
-        // Il generatore nuovo si prende la scena da solo: i Faldoni arrivano alla prossima consegna
-        if (arrived) s.crateTick = crateEvery(s.chapter);
-        else dropCrates();
-      }
+      renewBoard(ch.reward.unlock);
+      giveBooster(chapterBooster(action.index));
       addXp(30 + action.index * 10);
       return done();
     }
@@ -603,7 +756,7 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
       s.chests += reward.chests;
       addStyle(action.picks);
       events.push({ t: 'story' }, { t: 'reward', coins: reward.coins, stars: 0 });
-      dropCrates();
+      renewBoard();
       addXp(60);
       return done();
     }
@@ -620,6 +773,10 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
       return done();
     case 'introSeen':
       s.introSeen = true;
+      return done();
+    case 'finaleSeen':
+      if (s.finaleSeen || s.chapter < CHAPTERS.length) return same;
+      s.finaleSeen = true;
       return done();
     case 'replace':
       return { state: action.state, events };

@@ -139,8 +139,8 @@
 .itembar .btn.help { font-size: 1.25rem; }
 
 /* Share della Puntata */
-.share-row { flex: none; display: flex; align-items: center; gap: 6px; }
-.sharebar { position: relative; flex: 1; min-width: 0; height: 22px; display: flex; align-items: center; gap: 7px; padding: 0 2px 0 9px; border-radius: 11px; background: #0f183b; border: 1.5px solid #5a74cf; color: #fff; font-size: .7rem; font-weight: 800; line-height: 1; white-space: nowrap; }
+.share-row { position: relative; flex: none; display: flex; align-items: center; gap: 6px; }
+.sharebar { flex: 1; min-width: 0; height: 22px; display: flex; align-items: center; gap: 7px; padding: 0 2px 0 9px; border-radius: 11px; background: #0f183b; border: 1.5px solid #5a74cf; color: #fff; font-size: .7rem; font-weight: 800; line-height: 1; white-space: nowrap; }
 .sharebar.full { border-color: var(--gold); }
 .share-track { position: relative; flex: 1; height: 8px; border-radius: 4px; background: #3b4a86; overflow: hidden; }
 .share-track i { position: absolute; inset: 0; background: linear-gradient(90deg, #ee5d50, #ffd34d); transform-origin: 0 50%; transition: transform .5s cubic-bezier(.3, 1.3, .5, 1); }
@@ -232,3 +232,21 @@
 @keyframes flash-in { from { transform: scale(0); } }
 @keyframes flash-out { to { transform: translate(-50%, -90%) scale(.7); opacity: 0; } }
 @keyframes drain { to { stroke-dashoffset: 100; } }
+
+/* Cassa Blindata della Regia: fondo blu acciaio, più freddo del Faldone; oro acceso quando è incrinata */
+.piece.armored { inset: 3%; padding: 3%; border-radius: 10px; background: radial-gradient(#9fb2e6, #4a5fa8); box-shadow: inset 0 0 0 2px #22306e, inset 0 0 0 3.5px #dfe5f2; }
+.piece.sealed.armored > .piece-svg { filter: none; opacity: 1; }
+.burst.crack i { background: #dfe5f2; border-color: #22306e; }
+
+/* Aiuti dalla Regia */
+.boosters-btn { background: linear-gradient(#d8e0f5, #9fb0dc); color: #22306e; }
+.boosters-btn.ready { background: linear-gradient(#7fe3d6, #2f9e97); color: #08332f; }
+.boosters-btn b { min-width: 16px; padding: 2px 4px; border-radius: 8px; background: #22306e; color: #fff; text-align: center; }
+.boosters-btn.ready b { background: var(--coral-dark); }
+.targetbar { background: linear-gradient(#fff7c9, #ffd565); }
+.targetbar .itembar-icon .ui-svg { width: 100%; height: 100%; }
+.grid.aiming .cell:not(.target) > .piece { opacity: .35; }
+.cell.target { z-index: 3; }
+.cell.target::after { content: ''; position: absolute; inset: 1px; border-radius: 11px; border: 3px solid #17867f; box-shadow: 0 0 0 1.5px #fff, 0 0 10px 3px #6fe0d2; pointer-events: none; animation: guide-ring .9s infinite ease-in-out; }
+/* Tre elementi in riga: sui telefoni l'etichetta della barra Share si accorcia */
+@media (max-width: 440px) { .share-label span { display: none; } .share-row { gap: 5px; } }

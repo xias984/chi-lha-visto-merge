@@ -1,11 +1,12 @@
-import type { Cell, ChainId, GameState, Order, PiazzaId, Piece, StudioId } from '../types';
+import type { BoosterId, Cell, ChainId, GameState, Order, PiazzaId, Piece, StudioId } from '../types';
 import { CHAIN_IDS, MAX_LEVEL } from '../data/items';
 import { CHAR_IDS } from '../data/characters';
 import { CHAPTERS, reachedCost } from '../data/story';
+import { BOOSTER_IDS } from '../data/boosters';
 import { STUDIO } from '../data/studio';
 import { PIAZZA } from '../data/piazza';
 import { isUnlocked } from '../data/scenarios';
-import { FREE_SLOTS, generatorCell, MAX_REST_MS, MAX_SLOTS, newGame, orderRewards, repairOrders, SIZE } from './engine';
+import { BOOSTER_EVERY, FREE_SLOTS, generatorCell, MAX_REST_MS, MAX_SLOTS, newGame, orderRewards, repairOrders, SIZE, START_BOOSTERS } from './engine';
 
 const KEY = 'chi-lha-visto-merge:save';
 
@@ -20,6 +21,7 @@ function validCell(v: unknown): v is Cell {
   if (!isObj(v) || !isInt(v.id) || !isChain(v.chain)) return false;
   if (v.sealed !== undefined && typeof v.sealed !== 'boolean') return false;
   if (v.crate !== undefined && (typeof v.crate !== 'boolean' || (v.crate && !(v.sealed && v.kind === 'item')))) return false;
+  if (v.armored !== undefined && !(isInt(v.armored, 0, 2) && (v.armored === 0 || (v.sealed && v.kind === 'item')))) return false;
   return v.kind === 'gen' ? v.level === 0 : v.kind === 'item' && isInt(v.level, 1, MAX_LEVEL);
 }
 
@@ -37,9 +39,16 @@ function deduceChains(board: Cell[], chapter: number, saved: unknown): ChainId[]
     CHAPTERS.slice(0, chapter).some((ch) => ch.reward.unlock === c) || (Array.isArray(saved) && saved.includes(c)));
 }
 
-/** Oggetti in Archivio: quelli non validi si scartano, un id già usato sulla plancia viene rinnovato da parseSave */
+/** Oggetti in Archivio: quelli non validi si scartano, un id già usato sulla plancia viene rinnovato da parseSave.
+ * Possono essere più dei posti sbloccati: a fine capitolo i pezzi preziosi in eccesso si parcheggiano qui. */
 const readArchive = (v: unknown): Piece[] =>
-  (Array.isArray(v) ? v : []).filter((p): p is Piece => p !== null && validCell(p) && p?.kind === 'item' && !p.sealed).slice(0, MAX_SLOTS);
+  (Array.isArray(v) ? v : []).filter((p): p is Piece => p !== null && validCell(p) && p?.kind === 'item' && !p.sealed);
+
+/** Aiuti dalla Regia: chi arriva da un salvataggio precedente riceve la dotazione di benvenuto */
+function readBoosters(v: unknown): Record<BoosterId, number> {
+  if (!isObj(v)) return { ...START_BOOSTERS };
+  return Object.fromEntries(BOOSTER_IDS.map((id) => [id, isInt(v[id]) ? v[id] : 0])) as Record<BoosterId, number>;
+}
 
 /** Serbatoi dei generatori: una voce assente o rovinata equivale a un serbatoio pieno */
 function readTanks(v: unknown): GameState['genState'] {
@@ -92,7 +101,9 @@ export function parseSave(json: string): GameState | null {
     crateTick: isInt(d.crateTick) ? d.crateTick : 0,
     cratesSeen: d.cratesSeen === true,
     introSeen: d.introSeen === true,
-    economy: 2, archive, archiveSlots: Math.max(slots, archive.length), genState: readTanks(d.genState),
+    finaleSeen: d.finaleSeen === true,
+    boosters: readBoosters(d.boosters), boosterTick: isInt(d.boosterTick, 0, BOOSTER_EVERY - 1) ? d.boosterTick : 0,
+    economy: 2, archive, archiveSlots: slots, genState: readTanks(d.genState),
     refillDay, refillCount: refillDay && isInt(d.refillCount) ? d.refillCount : 0,
   };
   const used = new Set(ids);

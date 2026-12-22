@@ -13,7 +13,7 @@ export function ShareBar() {
   return (
     <div className={`sharebar${share === SHARE_GOAL ? ' full' : ''}`} role="progressbar" aria-label="Share della Puntata"
       aria-valuemin={0} aria-valuemax={SHARE_GOAL} aria-valuenow={share} aria-valuetext={`${share} ordini su ${SHARE_GOAL}`}>
-      <span className="share-label">Share della Puntata</span>
+      <span className="share-label">Share<span> della Puntata</span></span>
       <span className="share-track"><i style={{ transform: `scaleX(${share / SHARE_GOAL})` }} /></span>
       <b>{share}/{SHARE_GOAL}</b>
       <span className="share-prize" key={share}><EnvelopeIcon /></span>

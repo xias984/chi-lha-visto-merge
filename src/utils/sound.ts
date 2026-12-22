@@ -65,6 +65,12 @@ export const sfx = {
     [24, 28, 31, 36].forEach((n, i) => tone(note(n), 1 + i * 0.08, 0.3, { type: 'triangle', vol: 0.05 }));
   },
   crate: () => tone(150, 0.8, 0.2, { type: 'triangle', vol: 0.13, to: 60 }),
+  /** Colpo metallico: la Cassa Blindata si incrina */
+  crack: () => { tone(210, 0, 0.16, { type: 'square', vol: 0.05, to: 90 }); tone(1500, 0.03, 0.18, { type: 'triangle', vol: 0.06, to: 900 }); },
+  /** Serratura che scatta e coperchio che si apre */
+  unlock: () => { tone(320, 0, 0.06, { type: 'square', vol: 0.04 }); [12, 19, 24].forEach((n, i) => tone(note(n), 0.08 + i * 0.07, 0.3, { type: 'triangle', vol: 0.07 })); },
+  /** Arriva un aiuto dalla regia */
+  gift: () => [12, 16, 21].forEach((n, i) => tone(note(n), 0.35 + i * 0.09, 0.25, { vol: 0.07 })),
   /** Sbuffo in discesa: il generatore va a riposo */
   rest: () => tone(420, 0.1, 0.4, { type: 'triangle', vol: 0.07, to: 130 }),
   ring: () => [0, 0.09, 0.18, 0.27].forEach((t, i) => tone(i % 2 ? 1050 : 880, t, 0.09, { vol: 0.05 })),

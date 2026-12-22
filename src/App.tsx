@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { TabId } from './types';
 import { BoardFxContext, GameContext, OverlayContext, useGame, useGameStore } from './hooks/useGame';
 import { SvgDefs } from './components/icons/SvgDefs';
@@ -12,11 +12,16 @@ import { SettingsModal } from './components/SettingsModal';
 import { CatalogModal } from './components/CatalogModal';
 import { Onboarding } from './components/Onboarding';
 import { ShowIntro } from './components/ShowIntro';
+import { SeasonFinale } from './components/SeasonFinale';
 import { Feedback } from './components/Feedback';
 import { BustaModal } from './components/BustaModal';
 import { Interlude } from './components/Interlude';
 import { StoryScene, type StoryRef } from './components/StoryScene';
+import { CHAPTERS } from './data/story';
 import { SHARE_GOAL } from './utils/engine';
+
+/** Dopo il Capitolo 7 si vedono prima le ricompense e la plancia nuova, poi parte la sigla di chiusura */
+const FINALE_DELAY = 2600;
 
 type ModalId = 'energy' | 'settings' | 'catalog' | 'rules' | null;
 
@@ -42,12 +47,29 @@ function Shell() {
   const [story, setStory] = useState<StoryRef | null>(null);
   const [replayIntro, setReplayIntro] = useState(false);
   const showIntro = !state.introSeen || replayIntro;
+  const [finale, setFinale] = useState(false);
+  const finaleDue = state.chapter >= CHAPTERS.length && !state.finaleSeen;
   const close = () => setModal(null);
   const openIntro = () => { close(); setReplayIntro(true); };
   const endIntro = () => {
     setReplayIntro(false);
     if (!state.introSeen) dispatch({ type: 'introSeen' });
   };
+  const openFinale = () => { close(); setFinale(true); };
+  const endFinale = () => {
+    setFinale(false);
+    if (!state.finaleSeen) dispatch({ type: 'finaleSeen' });
+  };
+  const finaleWaiting = finaleDue && !finale && !showIntro && !story && !modal;
+  useEffect(() => {
+    if (!finaleWaiting) return;
+    const from = Date.now();
+    const t = setInterval(() => {
+      // Prima si chiude quello che è aperto: Archivio, ricette, guida iniziale
+      if (Date.now() - from >= FINALE_DELAY && !document.querySelector('[aria-modal="true"]')) setFinale(true);
+    }, 200);
+    return () => clearInterval(t);
+  }, [finaleWaiting]);
   const play = useCallback((next: StoryRef) => setStory(next), []);
 
   return (
@@ -58,25 +80,26 @@ function Shell() {
         <main className="tab-area">
           {tab === 'redazione' && <RedazioneTab onCatalog={() => setModal('catalog')} onRules={() => setModal('rules')} onIntro={openIntro} />}
           {tab === 'studio' && <StudioTab />}
-          {tab === 'indagine' && <IndagineTab onPlay={play} />}
+          {tab === 'indagine' && <IndagineTab onPlay={play} onFinale={openFinale} />}
         </main>
         <BottomNav tab={tab} onChange={setTab} />
         <Feedback />
-        <Interlude tab={tab} paused={showIntro} onPlay={play} />
+        <Interlude tab={tab} paused={showIntro || finaleDue || finale} onPlay={play} />
         {story && (
           <StoryScene story={story} onEnd={(events) => {
             setStory(null);
-            // Il generatore nuovo si vede atterrare: si torna subito alla plancia
-            if (events.some((e) => e.t === 'generator' || (e.t === 'unseal' && e.piece.kind === 'gen'))) setTab('redazione');
+            // La plancia si rinnova e può atterrare un generatore: si torna subito a vederla
+            if (events.some((e) => e.t === 'boardReset')) setTab('redazione');
           }} />
         )}
         {modal === 'energy' && <EnergyModal onClose={close} />}
         {modal === 'settings' && (
-          <SettingsModal onClose={close} onRules={() => setModal('rules')} onIntro={openIntro} onReset={() => { close(); setTab('redazione'); }} />
+          <SettingsModal onClose={close} onRules={() => setModal('rules')} onIntro={openIntro} onFinale={openFinale} onReset={() => { close(); setTab('redazione'); }} />
         )}
         {(modal === 'catalog' || modal === 'rules') && <CatalogModal key={modal} initial={modal === 'rules' ? 'regole' : 'catene'} onClose={close} />}
-        {!showIntro && state.share >= SHARE_GOAL && tab === 'redazione' && !modal && !story && <BustaModal />}
+        {!showIntro && !finaleDue && !finale && state.share >= SHARE_GOAL && tab === 'redazione' && !modal && !story && <BustaModal />}
         {!showIntro && !state.onboarded && tab === 'redazione' && !modal && <Onboarding />}
+        {finale && !showIntro && <SeasonFinale onClose={endFinale} />}
         {showIntro && <ShowIntro onClose={endIntro} />}
       </div>
     </>

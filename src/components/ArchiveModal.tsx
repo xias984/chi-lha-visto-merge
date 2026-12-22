@@ -27,8 +27,9 @@ export function ArchiveModal({ onClose }: { onClose: () => void }) {
       <p className="note">{archive.length
         ? 'Tocca un oggetto per riportarlo sulla plancia.'
         : 'Qui metti da parte ciò che non ti serve subito: seleziona un oggetto sulla plancia e premi «Archivia».'}</p>
+      {archive.length > archiveSlots && <p className="note over">I pezzi in più arrivano dalla vecchia plancia: sono al sicuro, riprendili quando vuoi.</p>}
       <ul className="slots">
-        {Array.from({ length: MAX_SLOTS }, (_, i) => {
+        {Array.from({ length: Math.max(MAX_SLOTS, archive.length) }, (_, i) => {
           const p = archive[i];
           if (p) {
             const { name } = CHAINS[p.chain].items[p.level - 1];

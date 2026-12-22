@@ -8,9 +8,9 @@ import { sfx } from '../utils/sound';
 import { Modal } from './Modal';
 import { TvPlayIcon } from './icons/UiIcons';
 
-interface Props { onClose: () => void; onRules: () => void; onIntro: () => void; onReset: () => void }
+interface Props { onClose: () => void; onRules: () => void; onIntro: () => void; onFinale: () => void; onReset: () => void }
 
-export function SettingsModal({ onClose, onRules, onIntro, onReset }: Props) {
+export function SettingsModal({ onClose, onRules, onIntro, onFinale, onReset }: Props) {
   const { state, dispatch, toast } = useGame();
   const file = useRef<HTMLInputElement>(null);
   const [confirm, setConfirm] = useState<{ kind: 'reset' } | { kind: 'import'; save: GameState } | null>(null);
@@ -47,6 +47,7 @@ export function SettingsModal({ onClose, onRules, onIntro, onReset }: Props) {
           </button>
           <button className="btn navy" onClick={onRules}>Regole e catene di merge</button>
           <button className="btn navy" onClick={onIntro}><TvPlayIcon />Rivedi la sigla TV</button>
+          {state.chapter >= CHAPTERS.length && <button className="btn navy" onClick={onFinale}><TvPlayIcon />Rivedi la Sigla di Chiusura</button>}
           <h3>Salvataggio</h3>
           <p className="note">La partita si salva da sola su questo dispositivo.</p>
           <div className="row">

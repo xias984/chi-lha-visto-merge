@@ -5,9 +5,9 @@ import { CHAINS } from '../data/items';
 import type { StoryRef } from './StoryScene';
 import { ClueBoard } from './ClueBoard';
 import { PieceIcon } from './icons/PieceIcon';
-import { CheckIcon, ChestIcon, ClueStarIcon, CoinIcon, LockIcon } from './icons/UiIcons';
+import { CheckIcon, ChestIcon, ClueStarIcon, CoinIcon, LockIcon, TvPlayIcon } from './icons/UiIcons';
 
-export function IndagineTab({ onPlay }: { onPlay: (story: StoryRef) => void }) {
+export function IndagineTab({ onPlay, onFinale }: { onPlay: (story: StoryRef) => void; onFinale: () => void }) {
   const { state } = useGame();
   const [clue, setClue] = useState<number | null>(null);
   // Un capitolo appena concluso porta in primo piano il suo indizio
@@ -39,6 +39,7 @@ export function IndagineTab({ onPlay }: { onPlay: (story: StoryRef) => void }) {
             : price(cost)}
         </section>
       )}
+      {finished && <button className="btn navy finale-replay" onClick={onFinale}><TvPlayIcon />Rivedi la Sigla di Chiusura</button>}
 
       <ol className="chapters">
         {CHAPTERS.map((ch, i) => {
