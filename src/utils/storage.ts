@@ -91,6 +91,7 @@ export function parseSave(json: string): GameState | null {
     postponed: isInt(d.postponed) ? d.postponed : -1,
     crateTick: isInt(d.crateTick) ? d.crateTick : 0,
     cratesSeen: d.cratesSeen === true,
+    introSeen: d.introSeen === true,
     economy: 2, archive, archiveSlots: Math.max(slots, archive.length), genState: readTanks(d.genState),
     refillDay, refillCount: refillDay && isInt(d.refillCount) ? d.refillCount : 0,
   };

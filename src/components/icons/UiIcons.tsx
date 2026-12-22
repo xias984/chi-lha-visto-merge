@@ -79,6 +79,16 @@ export const TabRedazione = () => (
 export const TabStudio = () => (
   <Svg><path d="m10 3 6 6 6-6" {...L} /><rect x="3" y="9" width="26" height="19" rx="5" fill={g('orange')} {...O} /><rect x="7" y="13" width="14" height="11" rx="2.5" fill={g('screen')} {...O} strokeWidth="1.6" /><circle cx="25" cy="15.5" r="1.6" fill={INK} /><circle cx="25" cy="21" r="1.6" fill={INK} /></Svg>
 );
+/** Televisore con il tasto Play: rivedi la sigla */
+export const TvPlayIcon = () => (
+  <Svg><path d="m10 3 6 6 6-6" {...L} /><rect x="3" y="9" width="26" height="19" rx="5" fill={g('coral')} {...O} /><rect x="7" y="12.5" width="18" height="12" rx="3" fill={g('cream')} {...O} strokeWidth="1.6" /><path d="M13.5 15v7l6-3.5z" fill={INK} stroke={INK} strokeWidth="1.4" strokeLinejoin="round" /></Svg>
+);
+export const SoundIcon = ({ on }: { on: boolean }) => (
+  <Svg>
+    <path d="M4 12h5l8-7v22l-8-7H4z" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    <path d={on ? 'M21 11.5q4 4.5 0 9M24.5 7.5q7.5 8.5 0 17' : 'm21.5 12 7.5 8M29 12l-7.5 8'} fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+  </Svg>
+);
 export const TabIndagine = () => (
   <Svg><path d="m20 20 8 8" {...L} strokeWidth="6.5" /><path d="m21 21 6.5 6.5" stroke="#f6b73c" strokeWidth="2.8" strokeLinecap="round" /><circle cx="13.5" cy="13.5" r="10" fill="#d8f4ff" {...O} /><path d="M10.5 11.5q0-3 3-3t3 2.8q0 1.7-3 3.2v1" fill="none" stroke="#e2473f" strokeWidth="2.4" strokeLinecap="round" /><circle cx="13.5" cy="18.6" r="1.4" fill="#e2473f" /></Svg>
 );

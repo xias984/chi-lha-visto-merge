@@ -13,10 +13,13 @@ function audio(): AudioContext | null {
   return ctx;
 }
 
-function tone(freq: number, start: number, dur: number, opts: { type?: OscillatorType; vol?: number; to?: number } = {}): void {
+/** Uscita comune di un brano: permette di sfumarlo e fermarlo tutto insieme */
+interface Bus { out: GainNode; input: AudioNode; oscs: OscillatorNode[] }
+
+function tone(freq: number, start: number, dur: number, opts: { type?: OscillatorType; vol?: number; to?: number; bus?: Bus } = {}): void {
   const ac = audio();
   if (!ac) return;
-  const { type = 'sine', vol = 0.12, to } = opts;
+  const { type = 'sine', vol = 0.12, to, bus } = opts;
   const t = ac.currentTime + start;
   const osc = ac.createOscillator();
   const gain = ac.createGain();
@@ -26,7 +29,8 @@ function tone(freq: number, start: number, dur: number, opts: { type?: Oscillato
   gain.gain.setValueAtTime(0.0001, t);
   gain.gain.exponentialRampToValueAtTime(vol, t + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  osc.connect(gain).connect(ac.destination);
+  osc.connect(gain).connect(bus?.input ?? ac.destination);
+  bus?.oscs.push(osc);
   osc.start(t);
   osc.stop(t + dur + 0.03);
 }
@@ -66,3 +70,56 @@ export const sfx = {
   ring: () => [0, 0.09, 0.18, 0.27].forEach((t, i) => tone(i % 2 ? 1050 : 880, t, 0.09, { vol: 0.05 })),
   error: () => tone(220, 0, 0.18, { type: 'triangle', vol: 0.08, to: 150 }),
 };
+
+/**
+ * Prepara l’audio rispettando la autoplay policy: prima di un gesto dell’utente il browser bloccherebbe
+ * l’AudioContext con un avviso in console, quindi non lo si crea nemmeno.
+ * gesture: la chiamata arriva da un click o da un tasto. Conta solo per i browser senza navigator.userActivation.
+ */
+export async function unlockAudio(gesture = false): Promise<void> {
+  if (!(navigator.userActivation?.hasBeenActive ?? gesture)) return;
+  await audio()?.resume().catch(() => undefined);
+}
+
+let jingle: Bus | null = null;
+
+/** Sigla del programma, circa 4 secondi. Restituisce true solo se è partita davvero. */
+export function playIntroJingle(): boolean {
+  if (!enabled || !ctx || ctx.state !== 'running') return false;
+  stopIntroJingle();
+  const out = ctx.createGain();
+  out.gain.value = 0.8;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 2200;
+  filter.connect(out).connect(ctx.destination);
+  const bus: Bus = { out, input: filter, oscs: [] };
+  jingle = bus;
+  // Basso pulsante: La, Fa, Mi
+  const beat = 0.22;
+  [0, 0, 0, 0, -4, -4, -4, -4, -5, -5, -5, -5].forEach((n, i) => {
+    tone(note(n, 110), 0.05 + i * beat, 0.2, { type: 'triangle', vol: i % 4 ? 0.09 : 0.14, bus });
+    tone(note(n, 220), 0.05 + i * beat, 0.09, { type: 'sawtooth', vol: 0.025, bus });
+  });
+  // Cinque note tese, con il Re diesis che resta in sospeso
+  [[0, 0], [3, 2], [7, 4], [8, 6], [6, 8]].forEach(([n, at], i) => {
+    const dur = i === 4 ? 0.95 : 0.5;
+    tone(note(n), 0.05 + at * beat, dur, { type: 'sawtooth', vol: 0.04, bus });
+    tone(note(n) * 1.006, 0.05 + at * beat, dur, { type: 'sawtooth', vol: 0.03, bus });
+  });
+  // Stinger: tonfo e accordo di La minore con la nona
+  const end = 0.05 + 12 * beat;
+  tone(110, end, 1.1, { type: 'triangle', vol: 0.18, to: 55, bus });
+  [0, 7, 12, 15, 23].forEach((n, i) => tone(note(n, 220), end + i * 0.035, 1.25, { type: 'triangle', vol: 0.06, bus }));
+  return true;
+}
+
+/** Sfuma in un attimo la sigla e annulla le note ancora in programma. */
+export function stopIntroJingle(): void {
+  if (!jingle || !ctx) return;
+  const { out, oscs } = jingle;
+  jingle = null;
+  const t = ctx.currentTime;
+  out.gain.setTargetAtTime(0, t, 0.02);
+  oscs.forEach((osc) => osc.stop(t + 0.12));
+}

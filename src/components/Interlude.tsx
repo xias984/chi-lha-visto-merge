@@ -17,8 +17,9 @@ const CARD_MS = 4000;
 /**
  * Intramezzo della storia: quando le Stelle bastano per la prossima tappa aspetta un momento di calma,
  * mostra il cartello "In Onda!" e avvia lo sketch. Si può sempre rimandare: resta pronto in Indagine.
+ * paused: c’è la sigla in onda, si aspetta che finisca senza perdere lo sketch già pronto.
  */
-export function Interlude({ tab, onPlay }: { tab: TabId; onPlay: (story: StoryRef) => void }) {
+export function Interlude({ tab, paused, onPlay }: { tab: TabId; paused: boolean; onPlay: (story: StoryRef) => void }) {
   const { state } = useGame();
   const { flyers } = useOverlay();
   const [armedAt, setArmedAt] = useState<number | null>(null);
@@ -51,7 +52,7 @@ export function Interlude({ tab, onPlay }: { tab: TabId; onPlay: (story: StoryRe
   }, []);
 
   const busy = useRef(false);
-  useLayoutEffect(() => { busy.current = flyers.length > 0 || (tab === 'redazione' && state.share >= SHARE_GOAL); });
+  useLayoutEffect(() => { busy.current = paused || flyers.length > 0 || (tab === 'redazione' && state.share >= SHARE_GOAL); });
   const ready = storyReady(state);
   useEffect(() => {
     if (armedAt === null) return;
@@ -68,7 +69,7 @@ export function Interlude({ tab, onPlay }: { tab: TabId; onPlay: (story: StoryRe
     return () => clearInterval(t);
   }, [armedAt, ready]);
 
-  if (!open || !ready) return null;
+  if (!open || !ready || paused) return null;
   return <InterludeCard onPlay={onPlay} onClose={() => setOpen(false)} />;
 }
 

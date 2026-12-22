@@ -14,7 +14,7 @@ import { ArchiveButton, ArchiveModal } from './ArchiveModal';
 /** Per quanto la catena resta evidenziata sulla griglia dopo aver chiuso la ricetta */
 const GUIDE_MS = 2500;
 
-export function RedazioneTab({ onCatalog, onRules }: { onCatalog: () => void; onRules: () => void }) {
+export function RedazioneTab({ onCatalog, onRules, onIntro }: { onCatalog: () => void; onRules: () => void; onIntro: () => void }) {
   const { state, dispatch } = useGame();
   // Si seleziona l'oggetto (id), non la cella: resta corretto anche se si sposta
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -78,6 +78,7 @@ export function RedazioneTab({ onCatalog, onRules }: { onCatalog: () => void; on
         onRecipe={() => { if (piece) openRecipe({ chain: piece.chain, level: piece.level || MAX_LEVEL }); }}
         onCatalog={onCatalog}
         onRules={onRules}
+        onIntro={onIntro}
       />
       {archive && <ArchiveModal onClose={() => setArchive(false)} />}
       {recipe && <RecipeSheet want={recipe} onClose={() => setRecipe(null)} />}

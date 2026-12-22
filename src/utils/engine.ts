@@ -97,7 +97,7 @@ export function newGame(now: number): GameState {
     studio: { scrivania: 0, schermo: 0, bacheca: 0, centralino: 0, luci: 0, caffe: 0, satellite: 0 },
     piazza: { inviato: 0, telecamera: 0, fari: 0, furgone: 0, bar: 0, edicola: 0, balconi: 0 }, piazzaSeen: false, scenario: 'studio',
     chapter: 0, specials: 0, postponed: -1, crateTick: 0, cratesSeen: false, share: 0,
-    archive: [], archiveSlots: FREE_SLOTS, genState: {}, refillDay: '', refillCount: 0, style: { intuito: 0, ironia: 0 }, sound: true, onboarded: false,
+    archive: [], archiveSlots: FREE_SLOTS, genState: {}, refillDay: '', refillCount: 0, style: { intuito: 0, ironia: 0 }, sound: true, onboarded: false, introSeen: false,
   };
 }
 
@@ -617,6 +617,9 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
       return done();
     case 'onboarded':
       s.onboarded = true;
+      return done();
+    case 'introSeen':
+      s.introSeen = true;
       return done();
     case 'replace':
       return { state: action.state, events };

@@ -91,6 +91,8 @@ export interface GameState {
   style: Record<Style, number>;
   sound: boolean;
   onboarded: boolean;
+  /** La sigla d’apertura è già andata in onda */
+  introSeen: boolean;
 }
 
 export type Action =
@@ -116,6 +118,7 @@ export type Action =
   | { type: 'postpone' }
   | { type: 'sound'; on: boolean }
   | { type: 'onboarded' }
+  | { type: 'introSeen' }
   | { type: 'replace'; state: GameState };
 
 export type GameEvent =

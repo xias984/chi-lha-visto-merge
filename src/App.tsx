@@ -11,6 +11,7 @@ import { EnergyModal } from './components/EnergyModal';
 import { SettingsModal } from './components/SettingsModal';
 import { CatalogModal } from './components/CatalogModal';
 import { Onboarding } from './components/Onboarding';
+import { ShowIntro } from './components/ShowIntro';
 import { Feedback } from './components/Feedback';
 import { BustaModal } from './components/BustaModal';
 import { Interlude } from './components/Interlude';
@@ -35,11 +36,18 @@ export function App() {
 }
 
 function Shell() {
-  const { state } = useGame();
+  const { state, dispatch } = useGame();
   const [tab, setTab] = useState<TabId>('redazione');
   const [modal, setModal] = useState<ModalId>(null);
   const [story, setStory] = useState<StoryRef | null>(null);
+  const [replayIntro, setReplayIntro] = useState(false);
+  const showIntro = !state.introSeen || replayIntro;
   const close = () => setModal(null);
+  const openIntro = () => { close(); setReplayIntro(true); };
+  const endIntro = () => {
+    setReplayIntro(false);
+    if (!state.introSeen) dispatch({ type: 'introSeen' });
+  };
   const play = useCallback((next: StoryRef) => setStory(next), []);
 
   return (
@@ -48,13 +56,13 @@ function Shell() {
       <div className="frame">
         <TopBar onEnergy={() => setModal('energy')} onSettings={() => setModal('settings')} />
         <main className="tab-area">
-          {tab === 'redazione' && <RedazioneTab onCatalog={() => setModal('catalog')} onRules={() => setModal('rules')} />}
+          {tab === 'redazione' && <RedazioneTab onCatalog={() => setModal('catalog')} onRules={() => setModal('rules')} onIntro={openIntro} />}
           {tab === 'studio' && <StudioTab />}
           {tab === 'indagine' && <IndagineTab onPlay={play} />}
         </main>
         <BottomNav tab={tab} onChange={setTab} />
         <Feedback />
-        <Interlude tab={tab} onPlay={play} />
+        <Interlude tab={tab} paused={showIntro} onPlay={play} />
         {story && (
           <StoryScene story={story} onEnd={(events) => {
             setStory(null);
@@ -64,11 +72,12 @@ function Shell() {
         )}
         {modal === 'energy' && <EnergyModal onClose={close} />}
         {modal === 'settings' && (
-          <SettingsModal onClose={close} onRules={() => setModal('rules')} onReset={() => { close(); setTab('redazione'); }} />
+          <SettingsModal onClose={close} onRules={() => setModal('rules')} onIntro={openIntro} onReset={() => { close(); setTab('redazione'); }} />
         )}
         {(modal === 'catalog' || modal === 'rules') && <CatalogModal key={modal} initial={modal === 'rules' ? 'regole' : 'catene'} onClose={close} />}
-        {state.share >= SHARE_GOAL && tab === 'redazione' && !modal && !story && <BustaModal />}
-        {!state.onboarded && tab === 'redazione' && !modal && <Onboarding />}
+        {!showIntro && state.share >= SHARE_GOAL && tab === 'redazione' && !modal && !story && <BustaModal />}
+        {!showIntro && !state.onboarded && tab === 'redazione' && !modal && <Onboarding />}
+        {showIntro && <ShowIntro onClose={endIntro} />}
       </div>
     </>
   );

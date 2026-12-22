@@ -4,7 +4,7 @@ import { clock } from '../utils/time';
 import { CHAINS, MAX_LEVEL, SELL_VALUE, chainStyle } from '../data/items';
 import { FaldoneIcon } from './icons/FaldoneIcon';
 import { PieceIcon } from './icons/PieceIcon';
-import { ArchiveIcon, BookIcon, CoinIcon, EnergyIcon, InfoIcon, RestIcon } from './icons/UiIcons';
+import { ArchiveIcon, BookIcon, CoinIcon, EnergyIcon, InfoIcon, RestIcon, TvPlayIcon } from './icons/UiIcons';
 
 interface Props {
   piece: Piece | null;
@@ -16,9 +16,10 @@ interface Props {
   onRecipe: () => void;
   onCatalog: () => void;
   onRules: () => void;
+  onIntro: () => void;
 }
 
-export function ItemBar({ piece, tank, onGenerate, onSell, onArchive, onRecipe, onCatalog, onRules }: Props) {
+export function ItemBar({ piece, tank, onGenerate, onSell, onArchive, onRecipe, onCatalog, onRules, onIntro }: Props) {
   const rest = useCountdown(tank?.readyAt ?? 0);
   const loose = piece?.kind === 'item' && !piece.sealed;
   const chain = piece ? CHAINS[piece.chain] : null;
@@ -53,6 +54,7 @@ export function ItemBar({ piece, tank, onGenerate, onSell, onArchive, onRecipe, 
       ) : (
         <div className="itembar-text hint"><b>Fondi due oggetti uguali</b><small>Trascinali o toccali uno dopo l’altro.</small></div>
       )}
+      {!piece && <button className="btn small navy" onClick={onIntro} aria-label="Sigla: rivedi l’apertura del programma"><TvPlayIcon /><span>Sigla</span></button>}
       <button className={`btn small navy${loose ? ' slim' : ''}`} onClick={onCatalog} aria-label="Catalogo delle catene"><BookIcon />{!loose && <span>Catalogo</span>}</button>
       {!piece && <button className="btn small navy help" onClick={onRules} aria-label="Regole del gioco">?</button>}
     </section>
