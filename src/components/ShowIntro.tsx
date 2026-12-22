@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useGame } from '../hooks/useGame';
-import { playIntroJingle, stopIntroJingle, unlockAudio } from '../utils/sound';
+import { IntroAudio, type VoiceStatus } from '../utils/introAudio';
 import { clueArt, SoundIcon } from './icons/UiIcons';
 import { Portrait } from './icons/Portraits';
 import { INK, L, O, g } from './icons/shared';
@@ -8,6 +8,8 @@ import { INK, L, O, g } from './icons/shared';
 /** Durata dei quadri che avanzano da soli: l’ultimo aspetta «VAI IN ONDA!» */
 const AUTO_MS = [3500, 6500];
 const LAST = AUTO_MS.length;
+/** Respiro tra la fine della voce e il quadro successivo */
+const AFTER_VOICE_MS = 800;
 /** Le 21:20:00, in secondi */
 const ON_AIR = (21 * 60 + 20) * 60;
 
@@ -91,26 +93,17 @@ export function ShowIntro({ onClose }: { onClose: () => void }) {
   const { state, dispatch } = useGame();
   const [step, setStep] = useState(0);
   const box = useRef<HTMLDivElement>(null);
-  const live = useRef(false);
-  const played = useRef(false);
-
-  /** Il jingle parte una volta sola: subito se il browser lo permette, altrimenti al primo gesto */
-  const wake = (gesture: boolean) => {
-    if (!live.current || played.current) return;
-    void unlockAudio(gesture).then(() => {
-      if (live.current && !played.current) played.current = playIntroJingle();
-    });
-  };
+  const audio = useRef<IntroAudio | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  const [voice, setVoice] = useState<VoiceStatus>('idle');
 
   useEffect(() => {
-    live.current = true;
-    wake(false);
-    return () => {
-      live.current = false;
-      played.current = false;
-      stopIntroJingle();
-    };
+    const player = new IntroAudio(setBlocked, setVoice);
+    audio.current = player;
+    return () => player.dispose();
   }, []);
+
+  useEffect(() => audio.current?.sync(step, state.sound), [step, state.sound]);
 
   // Il gioco sotto la sigla non deve ricevere il focus. Layout effect: si riattiva prima che la guida prenda il suo
   useLayoutEffect(() => {
@@ -127,23 +120,25 @@ export function ShowIntro({ onClose }: { onClose: () => void }) {
   }, []);
 
   useEffect(() => {
-    if (step >= LAST) return;
-    const t = setTimeout(() => setStep(step + 1), AUTO_MS[step]);
+    // Finché la conduttrice parla non si cambia quadro
+    if (step >= LAST || voice === 'playing') return;
+    const t = setTimeout(() => setStep(step + 1), voice === 'ended' ? AFTER_VOICE_MS : AUTO_MS[step]);
     return () => clearTimeout(t);
-  }, [step]);
+  }, [step, voice]);
 
   const next = () => setStep((s) => Math.min(s + 1, LAST));
-  const end = () => { live.current = false; stopIntroJingle(); onClose(); };
+  const end = () => { audio.current?.dispose(); onClose(); };
   const toggleSound = () => {
-    if (state.sound) stopIntroJingle();
     dispatch({ type: 'sound', on: !state.sound });
+    // Subito, dentro il click: così il browser concede l’avvio
+    audio.current?.sync(step, !state.sound);
   };
   const Scene = SCENES[step];
 
   return (
     // Ogni click risale fin qui, dopo che il pulsante toccato ha già aggiornato lo stato dell’audio
     <div className="intro" role="dialog" aria-modal="true" aria-label="Sigla di Chi l’ha Visto? Redazione Merge" tabIndex={-1} ref={box}
-      onClick={() => wake(true)} onKeyDown={(e) => { if (e.key === 'Escape') end(); }}>
+      onClick={() => audio.current?.resume()} onKeyDown={(e) => { if (e.key === 'Escape') end(); }}>
       <div className="intro-lights" aria-hidden="true"><i /><i /><i /></div>
       <header className="intro-top">
         <div className="intro-rec">
@@ -153,11 +148,13 @@ export function ShowIntro({ onClose }: { onClose: () => void }) {
         <button className="intro-sound" role="switch" aria-checked={state.sound} aria-label="Audio" onClick={toggleSound}><SoundIcon on={state.sound} /></button>
         <button className="intro-skip" onClick={end}>Salta sigla</button>
       </header>
-      <div className={`intro-stage${step < LAST ? ' tap' : ''}`} onClick={next}>
+      <div className={`intro-stage${step < LAST ? ' tap' : ''}`} onClick={blocked ? undefined : next}>
         {[0, 1, 2, 3].map((i) => (
           <svg key={i} className="intro-corner" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 22V2h20" fill="none" stroke="#fff" strokeWidth="3" /></svg>
         ))}
         <div className="intro-scene" key={step} aria-live="polite"><Scene /></div>
+        {/* Il click risale alla sigla, che sblocca l’audio; il focus resta nel dialogo quando l’invito sparisce */}
+        {blocked && <button className="intro-unmute" onClick={() => box.current?.focus()}><SoundIcon on />Tocca per l’audio</button>}
       </div>
       <footer className="intro-foot">
         <div className="intro-dots" role="group" aria-label="Quadri della sigla">
