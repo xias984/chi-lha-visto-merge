@@ -89,6 +89,9 @@ export const SoundIcon = ({ on }: { on: boolean }) => (
     <path d={on ? 'M21 11.5q4 4.5 0 9M24.5 7.5q7.5 8.5 0 17' : 'm21.5 12 7.5 8M29 12l-7.5 8'} fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
   </Svg>
 );
+export const MusicIcon = () => (
+  <Svg><path d="M11.5 23V7.5L26 4.5V20" {...L} strokeWidth="3" /><path d="M11.5 12.5 26 9.5" {...L} strokeWidth="3" /><ellipse cx="8" cy="24" rx="4.8" ry="3.9" fill={g('coral')} {...O} /><ellipse cx="22.5" cy="21" rx="4.8" ry="3.9" fill={g('coral')} {...O} /></Svg>
+);
 export const TabIndagine = () => (
   <Svg><path d="m20 20 8 8" {...L} strokeWidth="6.5" /><path d="m21 21 6.5 6.5" stroke="#f6b73c" strokeWidth="2.8" strokeLinecap="round" /><circle cx="13.5" cy="13.5" r="10" fill="#d8f4ff" {...O} /><path d="M10.5 11.5q0-3 3-3t3 2.8q0 1.7-3 3.2v1" fill="none" stroke="#e2473f" strokeWidth="2.4" strokeLinecap="round" /><circle cx="13.5" cy="18.6" r="1.4" fill="#e2473f" /></Svg>
 );

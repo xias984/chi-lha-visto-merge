@@ -19,7 +19,11 @@
 .settings .row .btn, .confirm .row .btn { flex: 1; }
 .switch { display: flex; align-items: center; justify-content: space-between; text-align: left; padding: 9px 13px; border-radius: 15px; background: #fff; border: 2px solid var(--paper-line); }
 .switch b, .switch small { display: block; }
-.switch i { width: 52px; height: 30px; border-radius: 15px; background: #b3a7ba; border: 2px solid var(--ink); position: relative; transition: background .2s; }
+.switch > span { flex: 1; min-width: 0; }
+.switch > .ui-svg { flex: none; width: 30px; height: 30px; margin-right: 10px; }
+.switch:disabled { cursor: default; }
+.switch:disabled > .ui-svg, .switch:disabled > i { opacity: .5; }
+.switch i { flex: none; margin-left: 10px; width: 52px; height: 30px; border-radius: 15px; background: #b3a7ba; border: 2px solid var(--ink); position: relative; transition: background .2s; }
 .switch i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0006; transition: transform .2s; }
 .switch[aria-checked='true'] i { background: #58b04b; }
 .switch[aria-checked='true'] i::after { transform: translateX(22px); }

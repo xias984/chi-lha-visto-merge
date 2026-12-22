@@ -17,8 +17,9 @@ import { Feedback } from './components/Feedback';
 import { BustaModal } from './components/BustaModal';
 import { Interlude } from './components/Interlude';
 import { StoryScene, type StoryRef } from './components/StoryScene';
-import { CHAPTERS } from './data/story';
+import { CHAPTERS, storyStep } from './data/story';
 import { SHARE_GOAL } from './utils/engine';
+import { puzzleBgm } from './utils/puzzleBgm';
 
 /** Dopo il Capitolo 7 si vedono prima le ricompense e la plancia nuova, poi parte la sigla di chiusura */
 const FINALE_DELAY = 2600;
@@ -70,6 +71,11 @@ function Shell() {
     }, 200);
     return () => clearInterval(t);
   }, [finaleWaiting]);
+  // Sigla, sketch e sigla di chiusura hanno una musica propria. Con la chiusura in arrivo non parte un tema nuovo per pochi istanti.
+  const suspended = showIntro || story !== null || finale || finaleDue;
+  const enabled = state.sound && state.bgm;
+  const chapter = storyStep(state);
+  useEffect(() => puzzleBgm.sync({ chapter, enabled, suspended }), [chapter, enabled, suspended]);
   const play = useCallback((next: StoryRef) => setStory(next), []);
 
   return (

@@ -93,7 +93,10 @@ export interface GameState {
   refillDay: string;
   refillCount: number;
   style: Record<Style, number>;
+  /** Tutto l’audio: da spento è muta anche la musica del puzzle */
   sound: boolean;
+  /** Musica di sottofondo del puzzle */
+  bgm: boolean;
   onboarded: boolean;
   /** La sigla d’apertura è già andata in onda */
   introSeen: boolean;
@@ -127,6 +130,7 @@ export type Action =
   | { type: 'special'; index: number; picks: Style[] }
   | { type: 'postpone' }
   | { type: 'sound'; on: boolean }
+  | { type: 'bgm'; on: boolean }
   | { type: 'onboarded' }
   | { type: 'introSeen' }
   | { type: 'finaleSeen' }

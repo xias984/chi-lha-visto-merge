@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import type { GameState } from '../types';
-import { CHAPTERS } from '../data/story';
+import { CHAPTERS, storyStep } from '../data/story';
 import { useGame } from '../hooks/useGame';
 import { newGame } from '../utils/engine';
 import { downloadSave, parseSave } from '../utils/storage';
+import { bgmTrackFor } from '../utils/puzzleBgm';
 import { sfx } from '../utils/sound';
 import { Modal } from './Modal';
-import { TvPlayIcon } from './icons/UiIcons';
+import { MusicIcon, TvPlayIcon } from './icons/UiIcons';
 
 interface Props { onClose: () => void; onRules: () => void; onIntro: () => void; onFinale: () => void; onReset: () => void }
 
@@ -14,6 +15,9 @@ export function SettingsModal({ onClose, onRules, onIntro, onFinale, onReset }: 
   const { state, dispatch, toast } = useGame();
   const file = useRef<HTMLInputElement>(null);
   const [confirm, setConfirm] = useState<{ kind: 'reset' } | { kind: 'import'; save: GameState } | null>(null);
+
+  const theme = bgmTrackFor(storyStep(state));
+  const musicOn = state.sound && state.bgm;
 
   const readFile = async (f: File | undefined) => {
     if (!f) return;
@@ -24,7 +28,7 @@ export function SettingsModal({ onClose, onRules, onIntro, onFinale, onReset }: 
   const accept = () => {
     if (!confirm) return;
     if (confirm.kind === 'reset') {
-      dispatch({ type: 'replace', state: { ...newGame(Date.now()), sound: state.sound } });
+      dispatch({ type: 'replace', state: { ...newGame(Date.now()), sound: state.sound, bgm: state.bgm } });
       toast('Nuova partita iniziata.');
     } else {
       dispatch({ type: 'replace', state: confirm.save });
@@ -43,7 +47,15 @@ export function SettingsModal({ onClose, onRules, onIntro, onFinale, onReset }: 
       ) : (
         <div className="settings">
           <button className="switch" role="switch" aria-checked={state.sound} onClick={() => { dispatch({ type: 'sound', on: !state.sound }); sfx.coin(); }}>
-            <span><b>Effetti sonori</b><small>{state.sound ? 'Attivi' : 'Disattivati'}</small></span><i />
+            <span><b>Effetti sonori</b><small>{state.sound ? 'Attivi' : 'Disattivati: tutto l’audio è muto'}</small></span><i />
+          </button>
+          <button className="switch" role="switch" aria-checked={musicOn} disabled={!state.sound} onClick={() => { dispatch({ type: 'bgm', on: !state.bgm }); sfx.coin(); }}>
+            <MusicIcon />
+            <span>
+              <b>Musica puzzle</b>
+              <small>{!state.sound ? 'Muta: riattiva prima gli effetti sonori' : state.bgm ? 'Attiva' : 'Disattivata'}</small>
+              <small>{musicOn ? 'Tema attivo' : 'Tema'}: Puntata {theme.episode} — {theme.title}</small>
+            </span><i />
           </button>
           <button className="btn navy" onClick={onRules}>Regole e catene di merge</button>
           <button className="btn navy" onClick={onIntro}><TvPlayIcon />Rivedi la sigla TV</button>

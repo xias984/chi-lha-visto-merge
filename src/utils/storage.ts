@@ -100,6 +100,7 @@ export function parseSave(json: string): GameState | null {
     postponed: isInt(d.postponed) ? d.postponed : -1,
     crateTick: isInt(d.crateTick) ? d.crateTick : 0,
     cratesSeen: d.cratesSeen === true,
+    bgm: d.bgm !== false,
     introSeen: d.introSeen === true,
     finaleSeen: d.finaleSeen === true,
     boosters: readBoosters(d.boosters), boosterTick: isInt(d.boosterTick, 0, BOOSTER_EVERY - 1) ? d.boosterTick : 0,
