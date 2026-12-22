@@ -3,12 +3,14 @@ import type { ChainId, Style } from '../types';
 import type { ClueIcon, Line, Speaker } from '../data/story';
 import { CHAINS, chainStyle } from '../data/items';
 import { CHARS } from '../data/characters';
+import { sketchAudioFor } from '../data/sketchAudio';
 import { sfx } from '../utils/sound';
+import { SketchAudio } from '../utils/sketchAudio';
 import { useGame } from '../hooks/useGame';
 import { StudioScene } from './icons/StudioScene';
 import { PieceIcon } from './icons/PieceIcon';
 import { Portrait } from './icons/Portraits';
-import { ChestIcon, CoinIcon, PhoneIcon, clueArt } from './icons/UiIcons';
+import { ChestIcon, CoinIcon, PhoneIcon, SoundIcon, clueArt } from './icons/UiIcons';
 
 interface Props {
   heading: string;
@@ -33,13 +35,15 @@ const colorOf = (who: Speaker) =>
 const isFace = (who: Speaker) => who !== 'telefono' && who !== 'narratore';
 
 export function DialogueScene({ heading, title, lines, style, result, onDone, onClose, canPostpone }: Props) {
-  const { state } = useGame();
+  const { state, dispatch } = useGame();
   const [queue, setQueue] = useState(lines);
   const [at, setAt] = useState(0);
   const [picks, setPicks] = useState<Style[]>([]);
   const [ended, setEnded] = useState(false);
   const [intro, setIntro] = useState(true);
+  const [blocked, setBlocked] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const audio = useRef<SketchAudio | null>(null);
   const line = queue[at];
 
   useEffect(() => { box.current?.focus(); }, []);
@@ -50,11 +54,15 @@ export function DialogueScene({ heading, title, lines, style, result, onDone, on
   useEffect(() => { if (line.who === 'telefono' && !ended) sfx.ring(); }, [line, ended]);
 
   const finish = () => { if (result) setEnded(true); else onDone([]); };
+  // Anche qui, non solo alla radice: i pulsanti delle battute fermano la risalita del click
+  const resumeAudio = () => audio.current?.resumeFromGesture();
   const next = () => {
+    resumeAudio();
     if (ended || line.options) return;
     if (at + 1 < queue.length) { sfx.tap(); setAt(at + 1); } else finish();
   };
   const choose = (o: NonNullable<Line['options']>[number]) => {
+    resumeAudio();
     sfx.tap();
     setPicks([...picks, o.style]);
     setQueue([...queue.slice(0, at + 1), ...o.reply, ...queue.slice(at + 1)]);
@@ -74,8 +82,26 @@ export function DialogueScene({ heading, title, lines, style, result, onDone, on
   picks.forEach((p) => { total[p] += 1; });
   const text = line.variants ? line.variants[total.ironia > total.intuito ? 'ironia' : 'intuito'] : line.text;
 
+  // La schermata dei risultati è senza audio: musica e voce si fermano lì o alla chiusura
+  useEffect(() => {
+    if (ended) return;
+    const player = new SketchAudio(setBlocked);
+    audio.current = player;
+    return () => { player.dispose(); audio.current = null; };
+  }, [ended]);
+  useEffect(() => audio.current?.sync(state.sound), [state.sound, ended]);
+  // «at» distingue due battute consecutive con lo stesso testo
+  useEffect(() => audio.current?.speak(sketchAudioFor(line.who, text)), [at, line.who, text, ended]);
+
+  const toggleSound = () => {
+    dispatch({ type: 'sound', on: !state.sound });
+    // Subito, dentro il click: così il browser concede l’avvio
+    audio.current?.sync(!state.sound);
+  };
+
   return (
-    <div className="scene" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={box}
+    // Ogni click risale fin qui: è l’occasione per avviare l’audio rifiutato dal browser
+    <div className="scene" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={box} onClick={resumeAudio}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
         else if (e.key === 'Enter' && e.target === e.currentTarget) next();
@@ -85,6 +111,7 @@ export function DialogueScene({ heading, title, lines, style, result, onDone, on
         <div><small>{heading}</small><h2>{title}</h2></div>
         {!ended && (
           <div className="scene-actions">
+            <button className={`scene-sound${state.sound ? '' : ' off'}`} aria-label={state.sound ? 'Disattiva audio' : 'Attiva audio'} onClick={toggleSound}><SoundIcon on={state.sound} /></button>
             <button className="btn small navy" onClick={finish}>{result ? 'Salta' : 'Chiudi'}</button>
             {canPostpone && <button className="close" onClick={onClose} aria-label="Rimanda a più tardi">×</button>}
           </div>
@@ -124,6 +151,10 @@ export function DialogueScene({ heading, title, lines, style, result, onDone, on
               );
             })}
             {line.who === 'telefono' && <div className="live-call" key={at}><span className="live"><i />IN DIRETTA</span><PhoneIcon /></div>}
+            {/* Sblocca l’audio senza saltare la battuta; il focus resta nel dialogo quando l’invito sparisce */}
+            {blocked && state.sound && (
+              <button className="scene-unmute" onClick={(e) => { e.stopPropagation(); resumeAudio(); box.current?.focus(); }}><SoundIcon on />Tocca per l’audio</button>
+            )}
           </div>
           <div className={`bubble ${line.who}`} key={at} aria-live="polite">
             <span className="who" style={{ background: colorOf(line.who) }}>{nameOf(line.who)}</span>
