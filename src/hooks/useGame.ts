@@ -11,7 +11,7 @@ import { setSoundEnabled, sfx } from '../utils/sound';
 
 export interface BoardFx {
   key: number;
-  kind: 'merge' | 'spawn' | 'dust' | 'recoil' | 'land' | 'slide' | 'flash';
+  kind: 'merge' | 'spawn' | 'dust' | 'recoil' | 'land' | 'slide' | 'flash' | 'arrive' | 'crate';
   index: number;
   /** Cella di partenza, per i pezzi che arrivano da un'altra cella */
   from?: number;
@@ -41,6 +41,9 @@ export function originOf(el: Element): Origin {
   const r = el.getBoundingClientRect();
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
+
+/** Quanto resta in scena ogni effetto, se diverso dal valore normale */
+const FX_MS: Partial<Record<BoardFx['kind'], number>> = { dust: 1000, arrive: 3400, crate: 1500 };
 
 /** Dal livello 4 in su un merge merita il commento di Federica */
 const BIG_MERGE = 4;
@@ -75,7 +78,7 @@ export function useGameStore() {
   const addFx = useCallback((item: Omit<BoardFx, 'key'>) => {
     const k = key.current++;
     setFx((l) => [...l, { ...item, key: k }]);
-    setTimeout(() => setFx((l) => l.filter((f) => f.key !== k)), item.kind === 'dust' ? 1000 : 750);
+    setTimeout(() => setFx((l) => l.filter((f) => f.key !== k)), FX_MS[item.kind] ?? 750);
   }, []);
 
   const toast = useCallback((text: string, tone: Toast['tone'] = 'info', who?: CharId) => {
@@ -140,7 +143,8 @@ export function useGameStore() {
     }, FLASH_MS);
   }, [moveFlash]);
 
-  const react = useCallback((e: GameEvent, at?: Origin) => {
+  /** calm: ritardo degli avvisi secondari, per lasciare la scena al generatore che atterra */
+  const react = useCallback((e: GameEvent, at: Origin | undefined, calm: number) => {
     switch (e.t) {
       case 'merge':
         sfx.merge(e.level, streak.current.count);
@@ -186,11 +190,24 @@ export function useGameStore() {
         sfx.dust();
         addFx({ kind: 'dust', index: e.index, level: 0 });
         if (e.piece.kind === 'gen') { sfx.fanfare(); toast(`Nuovo generatore: ${CHAINS[e.piece.chain].generator.name}!`, 'gold'); }
+        else if (e.crate) toast(`Dal Faldone: ${CHAINS[e.piece.chain].items[e.piece.level - 1].name} (Lv.${e.piece.level})`, 'gold');
+        break;
+      case 'generator':
+        sfx.arrive();
+        addFx({ kind: 'arrive', index: e.index, level: 0 });
+        toast(`Nuovo generatore sbloccato: ${CHAINS[e.chain].generator.name}!`, 'gold');
+        break;
+      case 'crates':
+        sfx.crate();
+        e.cells.forEach((index) => addFx({ kind: 'crate', index, level: 0 }));
+        if (e.first) {
+          setTimeout(() => toast('Qui c’è qualcosa che non torna… un Faldone d’Archivio! Fai un merge accanto per aprirlo: dentro c’è un pezzo utile.', 'info', 'federica'), 1000);
+        }
         break;
       case 'reward': reward('coins', e.coins, at); reward('stars', e.stars, at); break;
       case 'sell': sfx.coin(); reward('coins', e.coins, at); break;
       case 'order': sfx.deliver(); say(e.who, rotate(CHARS[e.who].thanks)); break;
-      case 'levelup': sfx.fanfare(); flyReward('coins', e.coins); toast(`Redazione al livello ${e.level}! +${e.coins} monete e un Cofanetto Energia`, 'gold'); break;
+      case 'levelup': sfx.fanfare(); flyReward('coins', e.coins); setTimeout(() => toast(`Redazione al livello ${e.level}! +${e.coins} monete e un Cofanetto Energia`, 'gold'), calm); break;
       case 'upgrade': {
         sfx.fanfare();
         const stage = SCENARIOS[e.scenario].items.find((i) => i.id === e.id)?.stages[e.stage - 1];
@@ -206,7 +223,7 @@ export function useGameStore() {
           toast('Nuovo scenario: Piazza di Sera! Ti aspetta nella scheda Studio TV', 'gold', 'marco');
         }, 900);
         break;
-      case 'story': sfx.fanfare(); toast(rotate(QUOTES.story), 'info', 'federica'); break;
+      case 'story': sfx.fanfare(); setTimeout(() => toast(rotate(QUOTES.story), 'info', 'federica'), calm); break;
       case 'energy': sfx.coin(); reward('energy', e.amount, at); toast(rotate(QUOTES.energy), 'info', 'federica'); break;
       case 'full': sfx.error(); toast(rotate(QUOTES.full), 'warn', 'federica'); break;
       case 'noenergy': sfx.error(); toast(rotate(QUOTES.noEnergy), 'warn', 'federica'); break;
@@ -227,7 +244,8 @@ export function useGameStore() {
     }
     const merge = events.find((e) => e.t === 'merge');
     if (merge) streak.current = { count, at: now };
-    events.forEach((e) => react(e, at));
+    const calm = events.some((e) => e.t === 'generator') ? 3000 : 0;
+    events.forEach((e) => react(e, at, calm));
 
     const bubble = flashRef.current;
     if (action.type === 'replace') {

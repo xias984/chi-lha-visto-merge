@@ -1,17 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useGame } from '../hooks/useGame';
-import { CHAPTERS, specialCost, specialEpisode, specialReward } from '../data/story';
+import { CHAPTERS, specialCost, specialEpisode, specialReward, storyReady } from '../data/story';
 import { CHAINS } from '../data/items';
+import type { StoryRef } from './StoryScene';
 import { ClueBoard } from './ClueBoard';
-import { DialogueScene } from './DialogueScene';
+import { PieceIcon } from './icons/PieceIcon';
 import { CheckIcon, ChestIcon, ClueStarIcon, CoinIcon, LockIcon } from './icons/UiIcons';
 
-type Scene = { kind: 'chapter'; index: number; replay: boolean } | { kind: 'special'; index: number };
-
-export function IndagineTab() {
-  const { state, dispatch } = useGame();
+export function IndagineTab({ onPlay }: { onPlay: (story: StoryRef) => void }) {
+  const { state } = useGame();
   const [clue, setClue] = useState<number | null>(null);
-  const [scene, setScene] = useState<Scene | null>(null);
+  // Un capitolo appena concluso porta in primo piano il suo indizio
+  useEffect(() => setClue(null), [state.chapter]);
   const shown = clue ?? state.chapter - 1;
   const info = CHAPTERS[shown]?.clue;
   const finished = state.chapter >= CHAPTERS.length;
@@ -27,15 +27,15 @@ export function IndagineTab() {
       <h1 className="story-title">Il Mistero della Valigetta di Studio 3</h1>
       <ClueBoard found={state.chapter} selected={shown} onSelect={setClue} />
       <p className="clue-detail">
-        {info ? <><b>{info.name}.</b> {info.text}</> : 'La bacheca è vuota. Raccogli Stelle Indizio consegnando ordini e potenziando lo studio, poi apri il primo capitolo.'}
+        {info ? <><b>{info.name}.</b> {info.text}</> : 'La bacheca è vuota. Raccogli Stelle Indizio consegnando ordini e potenziando lo studio, e il primo capitolo andrà in onda da solo.'}
       </p>
 
       {finished && (
         <section className="special">
           <div><b>Puntate Speciali</b><small>{specialEpisode(state.specials).title}</small>
             <span className="rewards"><CoinIcon />{reward.coins} <ChestIcon />{reward.chests}</span></div>
-          {state.stars >= cost
-            ? <button className="btn gold" onClick={() => setScene({ kind: 'special', index: state.specials })}>In onda! {price(cost)}</button>
+          {storyReady(state)
+            ? <button className="btn gold" onClick={() => onPlay({ kind: 'special', index: state.specials, replay: false })}>In onda! {price(cost)}</button>
             : price(cost)}
         </section>
       )}
@@ -44,6 +44,8 @@ export function IndagineTab() {
         {CHAPTERS.map((ch, i) => {
           const done = i < state.chapter;
           const current = i === state.chapter;
+          const { unlock } = ch.reward;
+          const prize = unlock && !state.unlockedChains.includes(unlock) ? unlock : null;
           return (
             <li key={ch.title} className={done ? 'done' : current ? 'current' : 'locked'}>
               <span className="num">{done ? <CheckIcon /> : current ? i + 1 : <LockIcon />}</span>
@@ -51,41 +53,34 @@ export function IndagineTab() {
                 <b>{i + 1}. {done || current ? ch.title : 'Capitolo da scoprire'}</b>
                 {!done && <small>{current ? ch.teaser : 'Completa il capitolo precedente.'}</small>}
                 {current && (
-                  <span className="rewards"><CoinIcon />{ch.reward.coins} <ChestIcon />{ch.reward.chests}</span>
+                  <>
+                    <span className="rewards"><CoinIcon />{ch.reward.coins} <ChestIcon />{ch.reward.chests}</span>
+                    {prize && <span className="reward-gen"><PieceIcon chain={prize} level={0} />{CHAINS[prize].generator.name}</span>}
+                    <span className="story-bar" aria-hidden="true"><i style={{ width: `${Math.min(1, state.stars / ch.cost) * 100}%` }} /></span>
+                  </>
                 )}
               </div>
-              {done && <button className="btn small navy" onClick={() => setScene({ kind: 'chapter', index: i, replay: true })}>Rivedi</button>}
+              {done && <button className="btn small navy" onClick={() => onPlay({ kind: 'chapter', index: i, replay: true })}>Rivedi</button>}
               {current && (state.stars >= ch.cost
-                ? <button className="btn gold" onClick={() => setScene({ kind: 'chapter', index: i, replay: false })}>Indaga {price(ch.cost)}</button>
+                ? <button className="btn gold" onClick={() => onPlay({ kind: 'chapter', index: i, replay: false })}>Indaga {price(ch.cost)}</button>
                 : price(ch.cost))}
             </li>
           );
         })}
       </ol>
 
-      {scene?.kind === 'chapter' && (() => {
-        const ch = CHAPTERS[scene.index];
-        const unlock = ch.reward.unlock;
-        const gen = unlock && state.board.some((p) => p?.kind === 'gen' && p.chain === unlock && p.sealed) ? CHAINS[unlock].generator.name : undefined;
-        return (
-          <DialogueScene
-            heading={`Capitolo ${scene.index + 1}`} title={ch.title} lines={ch.lines} style={state.style}
-            result={scene.replay ? undefined : { clue: ch.clue, coins: ch.reward.coins, chests: ch.reward.chests, generator: gen, finale: scene.index === CHAPTERS.length - 1 }}
-            onClose={() => setScene(null)}
-            onDone={(picks) => {
-              if (!scene.replay) { dispatch({ type: 'chapter', index: scene.index, picks }); setClue(null); }
-              setScene(null);
-            }}
-          />
-        );
-      })()}
-      {scene?.kind === 'special' && (
-        <DialogueScene
-          heading="Puntata Speciale" title={specialEpisode(scene.index).title} lines={specialEpisode(scene.index).lines} style={state.style}
-          result={specialReward(scene.index)}
-          onClose={() => setScene(null)}
-          onDone={(picks) => { dispatch({ type: 'special', index: scene.index, picks }); setScene(null); }}
-        />
+      {state.specials > 0 && (
+        <details className="aired">
+          <summary>Puntate Speciali già andate in onda ({state.specials})</summary>
+          <ol className="chapters">
+            {Array.from({ length: state.specials }, (_, i) => (
+              <li key={i} className="done">
+                <div className="ch-text"><b>{specialEpisode(i).title}</b></div>
+                <button className="btn small navy" onClick={() => onPlay({ kind: 'special', index: i, replay: true })}>Rivedi</button>
+              </li>
+            ))}
+          </ol>
+        </details>
       )}
     </div>
   );

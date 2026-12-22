@@ -52,6 +52,13 @@ export const sfx = {
   deliver: () => [12, 16, 19].forEach((n, i) => tone(note(n), i * 0.09, 0.45, { vol: 0.09 })),
   coin: () => [19, 24].forEach((n, i) => tone(note(n), i * 0.06, 0.14, { type: 'triangle', vol: 0.06 })),
   fanfare: () => [0, 4, 7, 12, 7, 12].forEach((n, i) => tone(note(n), i * 0.11, i === 5 ? 0.6 : 0.2, { type: 'triangle', vol: 0.1 })),
+  /** Fischio in discesa, tonfo e scintillio: atterra un generatore */
+  arrive: () => {
+    tone(1400, 0.25, 0.55, { vol: 0.05, to: 260 });
+    tone(130, 0.85, 0.25, { type: 'triangle', vol: 0.14, to: 70 });
+    [24, 28, 31, 36].forEach((n, i) => tone(note(n), 1 + i * 0.08, 0.3, { type: 'triangle', vol: 0.05 }));
+  },
+  crate: () => tone(150, 0.8, 0.2, { type: 'triangle', vol: 0.13, to: 60 }),
   ring: () => [0, 0.09, 0.18, 0.27].forEach((t, i) => tone(i % 2 ? 1050 : 880, t, 0.09, { vol: 0.05 })),
   error: () => tone(220, 0, 0.18, { type: 'triangle', vol: 0.08, to: 150 }),
 };

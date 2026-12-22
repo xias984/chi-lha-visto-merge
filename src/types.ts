@@ -16,6 +16,8 @@ export interface Piece {
   level: number;
   /** Cella impolverata: si libera con un merge adiacente o una consegna */
   sealed?: boolean;
+  /** Faldone d'Archivio: cella sigillata arrivata a partita in corso, si apre solo con un merge adiacente */
+  crate?: boolean;
 }
 
 export type Cell = Piece | null;
@@ -37,6 +39,8 @@ export interface Order {
 export interface GameState {
   version: 1;
   board: Cell[];
+  /** Catene sbloccate con la storia: il loro generatore è sulla plancia */
+  unlockedChains: ChainId[];
   orders: Order[];
   nextId: number;
   energy: number;
@@ -58,6 +62,12 @@ export interface GameState {
   /** Numero di capitoli completati (0..7) */
   chapter: number;
   specials: number;
+  /** Tappa della storia (capitoli + speciali) di cui si è rimandato l'intramezzo, -1 se nessuna */
+  postponed: number;
+  /** Consegne dall'ultimo arrivo di Faldoni d'Archivio */
+  crateTick: number;
+  /** I Faldoni sono già stati spiegati */
+  cratesSeen: boolean;
   /** Ordini consegnati nel ciclo della barra "Share della Puntata" */
   share: number;
   style: Record<Style, number>;
@@ -81,6 +91,7 @@ export type Action =
   | { type: 'piazzaSeen' }
   | { type: 'chapter'; index: number; picks: Style[] }
   | { type: 'special'; index: number; picks: Style[] }
+  | { type: 'postpone' }
   | { type: 'sound'; on: boolean }
   | { type: 'onboarded' }
   | { type: 'replace'; state: GameState };
@@ -92,7 +103,10 @@ export type GameEvent =
   | { t: 'flash'; index: number; energy: number; piece: Piece | null }
   | { t: 'busta'; energy: number; coins: number }
   | { t: 'spawn'; from: number; to: number; level: number }
-  | { t: 'unseal'; index: number; piece: Piece }
+  | { t: 'unseal'; index: number; piece: Piece; crate: boolean }
+  /** Un generatore nuovo è atterrato sulla plancia */
+  | { t: 'generator'; index: number; chain: ChainId }
+  | { t: 'crates'; cells: number[]; first: boolean }
   | { t: 'reward'; coins: number; stars: number }
   | { t: 'sell'; coins: number }
   | { t: 'order'; who: CharId }

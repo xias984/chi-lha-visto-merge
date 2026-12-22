@@ -7,12 +7,14 @@ import { useStable } from '../hooks/useStable';
 import { CHAINS, chainStyle } from '../data/items';
 import { COLS, ROWS, canMerge, findPair, wantKey, type DropKind } from '../utils/engine';
 import { playPiece } from '../utils/motion';
+import { FaldoneIcon } from './icons/FaldoneIcon';
 import { PieceIcon } from './icons/PieceIcon';
 import { EnergyIcon, FlashTvIcon } from './icons/UiIcons';
 
 interface Props { selected: number; /** Catena da evidenziare: generatore e pezzi liberi */ guide: ChainId | null; onTap: (i: number) => void; onDrop: (from: number, to: number) => void }
 
 const HINT_MS = 4500;
+const BURSTS: ReadonlySet<BoardFx['kind']> = new Set(['merge', 'dust', 'flash', 'arrive', 'crate']);
 
 const colOf = (i: number) => i % COLS;
 const rowOf = (i: number) => Math.floor(i / COLS);
@@ -21,6 +23,7 @@ const centerStyle = (i: number): CSSProperties => ({ left: `${(colOf(i) + 0.5) *
 function labelOf(p: Piece | null, i: number): string {
   const at = `riga ${rowOf(i) + 1}, colonna ${colOf(i) + 1}`;
   if (!p) return `Cella vuota, ${at}`;
+  if (p.crate) return `Faldone d’Archivio, ${at}`;
   if (p.sealed) return `Cella impolverata, ${at}`;
   return p.kind === 'gen' ? `Generatore ${CHAINS[p.chain].generator.name}, ${at}` : `${CHAINS[p.chain].items[p.level - 1].name}, livello ${p.level}, ${at}`;
 }
@@ -36,9 +39,12 @@ interface PieceProps {
 
 const PieceView = memo(function PieceView({ piece, wanted, fx, hint, index }: PieceProps) {
   const el = useRef<HTMLDivElement>(null);
+  // Finito un effetto breve può riemergere quello più lungo che copriva: non va rigiocato
+  const played = useRef(0);
 
   useLayoutEffect(() => {
-    if (!el.current || !fx) return;
+    if (!el.current || !fx || fx.key <= played.current) return;
+    played.current = fx.key;
     if (fx.kind === 'spawn' || fx.kind === 'slide') {
       const from = fx.from ?? fx.index;
       playPiece(el.current, { kind: fx.kind, dx: colOf(from) - colOf(fx.index), dy: rowOf(from) - rowOf(fx.index) });
@@ -48,7 +54,8 @@ const PieceView = memo(function PieceView({ piece, wanted, fx, hint, index }: Pi
   const cls = ['piece'];
   let style: CSSProperties | undefined;
   if (piece.kind === 'gen') { cls.push('gen'); style = chainStyle(piece.chain); }
-  if (piece.sealed) cls.push('sealed');
+  if (piece.crate) cls.push('crate');
+  else if (piece.sealed) cls.push('sealed');
   if (wanted) cls.push('wanted');
   if (hint >= 0) {
     const dx = colOf(hint) - colOf(index);
@@ -59,10 +66,10 @@ const PieceView = memo(function PieceView({ piece, wanted, fx, hint, index }: Pi
   }
   return (
     <div className={cls.join(' ')} style={style} ref={el}>
-      <PieceIcon chain={piece.chain} level={piece.level} />
+      {piece.crate ? <FaldoneIcon /> : <PieceIcon chain={piece.chain} level={piece.level} />}
       {piece.kind === 'item' && !piece.sealed && <span className={`lv lv${piece.level}`}>Lv.{piece.level}</span>}
       {piece.kind === 'gen' && !piece.sealed && <span className="bolt"><EnergyIcon /></span>}
-      {piece.sealed && (
+      {piece.sealed && !piece.crate && (
         <svg className="dust" viewBox="0 0 64 64" aria-hidden="true">
           <path d="M0 0h26Q4 5 0 28zM64 64H40q19-3 24-24z" fill="#efe6d6" opacity=".55" />
           <path d="M0 0 25 25M0 13q11 0 13-13M0 25Q22 22 25 0M64 64 42 42M64 53q-10 1-11 11M64 43q-19 3-21 21" fill="none" stroke="#fffaf0" strokeWidth="1.7" opacity=".9" />
@@ -109,11 +116,13 @@ const BoardCell = memo(function BoardCell({ index, piece, selected, lit, match, 
 
 const Burst = memo(function Burst({ f }: { f: BoardFx }) {
   const big = f.kind === 'merge' && f.level >= 4;
-  const count = big ? 18 : 8;
+  const count = big || f.kind === 'arrive' ? 18 : 8;
+  const col = colOf(f.index);
   return (
     <div className={`burst ${f.kind}${big ? ' big' : ''}`} style={centerStyle(f.index)}>
       {big && <b className="ring" />}
-      {f.kind === 'dust' && <><b className="reveal" /><b className="cloud" /><b className="cloud" /><b className="cloud" /><b className="cloud" /><b className="cloud" /></>}
+      {f.kind === 'arrive' && <><b className="rays" /><b className="ring" /><span className={`arrive-tag${col === 0 ? ' at-left' : col === COLS - 1 ? ' at-right' : ''}`}>Nuovo generatore!</span></>}
+      {(f.kind === 'dust' || f.kind === 'crate') && <>{f.kind === 'dust' && <b className="reveal" />}<b className="cloud" /><b className="cloud" /><b className="cloud" /><b className="cloud" /><b className="cloud" /></>}
       {Array.from({ length: count }, (_, n) => (
         <i key={n} style={{ '--a': `${(n * 360) / count}deg`, '--r': `${big ? (n % 3 === 0 ? -78 : -56) : -44}px` } as CSSProperties} />
       ))}
@@ -182,7 +191,7 @@ export function Board({ selected, guide, onTap, onDrop }: Props) {
           ))}
         </div>
         <div className="fx-layer">
-          <div aria-hidden="true">{fx.filter((f) => f.kind === 'merge' || f.kind === 'dust' || f.kind === 'flash').map((f) => <Burst key={f.key} f={f} />)}</div>
+          <div aria-hidden="true">{fx.filter((f) => f.kind === 'merge' || BURSTS.has(f.kind)).map((f) => <Burst key={f.key} f={f} />)}</div>
           {flash && <FlashBubble key={flash.key} flash={flash} onPop={popFlash} />}
         </div>
       </div>

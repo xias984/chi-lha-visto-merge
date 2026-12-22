@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { CHAINS, CHAIN_IDS } from '../data/items';
 import { useGame } from '../hooks/useGame';
-import { unlockedChains } from '../utils/engine';
+import { unlockChapter } from '../data/story';
 import { Modal } from './Modal';
 import { PieceIcon } from './icons/PieceIcon';
+import { LockIcon } from './icons/UiIcons';
 
 const RULES: [string, string][] = [
   ['Genera', 'Tocca un generatore per selezionarlo e toccalo di nuovo per creare un oggetto. Costa 1 Energia.'],
@@ -12,16 +13,16 @@ const RULES: [string, string][] = [
   ['Tieni il ritmo', 'Merge ravvicinati fanno partire la combo: dal terzo in poi ogni merge regala qualche Moneta.'],
   ['Segnalazione Flash!', 'Ogni tanto appare una bolla dorata: toccala entro 15 secondi per avere Energia o un oggetto.'],
   ['Share della Puntata', 'Ogni 4 ordini consegnati arriva la Busta della Regia, con Energia e Monete.'],
-  ['Spolvera', 'Le celle impolverate si liberano con un merge accanto o consegnando un ordine. Alcune nascondono generatori!'],
+  ['Spolvera', 'Le celle impolverate si liberano con un merge accanto o consegnando un ordine. Più ne apri, più spazio hai.'],
+  ['Faldoni d’Archivio', 'Nei capitoli avanzati arrivano scatole sigillate: si aprono solo con un merge accanto e dentro c’è un pezzo utile. Arrivano solo se hai spazio.'],
   ['Fai spazio', 'Griglia piena? Seleziona un oggetto di livello 2 o più e vendilo.'],
   ['Potenzia', 'Con le Monete Audience migliori lo Studio TV e guadagni altre Stelle Indizio. Completato Studio 3, si apre Piazza di Sera.'],
-  ['Indaga', 'Con le Stelle Indizio sblocchi i sette capitoli del mistero, e poi le Puntate Speciali.'],
+  ['Indaga', 'Con le Stelle Indizio sblocchi i sette capitoli del mistero, e poi le Puntate Speciali. Lo sketch parte da solo appena sei pronto; i primi tre capitoli portano un nuovo generatore.'],
 ];
 
 export function CatalogModal({ initial, onClose }: { initial: 'catene' | 'regole'; onClose: () => void }) {
   const [view, setView] = useState(initial);
   const { state } = useGame();
-  const open = unlockedChains(state.board);
   return (
     <Modal title="Guida della redazione" onClose={onClose}>
       <div className="segmented">
@@ -32,9 +33,18 @@ export function CatalogModal({ initial, onClose }: { initial: 'catene' | 'regole
         <ol className="rules">{RULES.map(([t, d]) => <li key={t}><b>{t}</b>{d}</li>)}</ol>
       ) : CHAIN_IDS.map((id) => {
         const c = CHAINS[id];
+        if (!state.unlockedChains.includes(id)) {
+          return (
+            <section key={id} className="chain locked">
+              <header><div className="chain-gen"><PieceIcon chain={id} level={0} /><span className="chain-lock"><LockIcon /></span></div>
+                <div><b>{c.name}</b><small>{c.generator.name}</small><span className="chain-when">Si sblocca al Capitolo {unlockChapter(id)}</span></div></header>
+            </section>
+          );
+        }
+        const dusty = state.board.some((p) => p?.kind === 'gen' && p.chain === id && p.sealed);
         return (
           <section key={id} className="chain" style={{ borderColor: c.color }}>
-            <header><div className="chain-gen"><PieceIcon chain={id} level={0} /></div><div><b>{c.name}</b><small>{c.generator.name}{!open.includes(id) && ' (da sbloccare)'}</small></div></header>
+            <header><div className="chain-gen"><PieceIcon chain={id} level={0} /></div><div><b>{c.name}</b><small>{c.generator.name}{dusty && ' (sotto la polvere)'}</small></div></header>
             <ol>{c.items.map((it, i) => <li key={it.name}><PieceIcon chain={id} level={i + 1} /><small>Lv.{i + 1}</small><span>{it.name}</span></li>)}</ol>
           </section>
         );

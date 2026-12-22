@@ -1,8 +1,8 @@
 import type { Action, Cell, ChainId, GameEvent, GameState, Order, Piece, Style, Want } from '../types';
-import { MAX_LEVEL, SELL_VALUE, CHAIN_IDS } from '../data/items';
+import { MAX_LEVEL, SELL_VALUE } from '../data/items';
 import { CHAR_IDS } from '../data/characters';
 import { isUnlocked, SCENARIOS, stageOf } from '../data/scenarios';
-import { CHAPTERS, specialCost, specialReward } from '../data/story';
+import { CHAPTERS, specialCost, specialReward, storyStep } from '../data/story';
 
 export const COLS = 6;
 export const ROWS = 7;
@@ -31,15 +31,16 @@ const pick = <T,>(list: readonly T[], rng: Rng): T => list[Math.floor(rng() * li
 
 /* ---------- Stato iniziale ---------- */
 
-// Codici: catena + livello, "*" = generatore, "#" davanti = cella impolverata
+// Codici: catena + livello, "*" = generatore, "#" davanti = cella impolverata.
+// 18 celle impolverate lungo i bordi e 24 libere. Solo caffè: gli altri generatori arrivano con la storia.
 const START = [
-  '#f1', '#c2', '#t*', '#t1', '#c1', '#f2',
-  '#t1', '', '', '', '', '#v1',
+  '#c3', '#c1', '#c2', '#c1', '#c1', '#c2',
+  '#c1', '', '', '', '', '#c1',
+  '#c2', '', '', '', '', '',
   '', 'c1', 'c*', 'c1', '', '',
-  '', 'f1', 'f*', 'f1', 'c2', '',
-  '', '', '', '', '', '',
-  '#v1', '', '', '', '', '#c3',
-  '#f1', '', '', '#v*', '', '#c2',
+  '', '', '', '', '', '#c1',
+  '#c1', '', '', '', '', '#c2',
+  '#c2', '#c1', '#c1', '#c2', '#c1', '#c3',
 ];
 const CODE: Record<string, ChainId> = { c: 'caffe', f: 'fascicoli', t: 'centralino', v: 'tv' };
 
@@ -56,15 +57,15 @@ export function newGame(now: number): GameState {
   });
   const orders: Order[] = [
     makeOrder(id++, 'paola', [{ chain: 'caffe', level: 2 }]),
-    makeOrder(id++, 'marco', [{ chain: 'fascicoli', level: 2 }]),
-    makeOrder(id++, 'federica', [{ chain: 'caffe', level: 3 }]),
+    makeOrder(id++, 'marco', [{ chain: 'caffe', level: 3 }]),
+    makeOrder(id++, 'federica', [{ chain: 'caffe', level: 2 }]),
   ];
   return {
-    version: 1, board, orders, nextId: id,
+    version: 1, board, unlockedChains: ['caffe'], orders, nextId: id,
     energy: MAX_ENERGY, energyTs: now, chests: 1, coins: 20, stars: 0, xp: 0, level: 1, ordersDone: 0,
     studio: { scrivania: 0, schermo: 0, bacheca: 0, centralino: 0, luci: 0, caffe: 0, satellite: 0 },
     piazza: { inviato: 0, telecamera: 0, fari: 0, furgone: 0, bar: 0, edicola: 0, balconi: 0 }, piazzaSeen: false, scenario: 'studio',
-    chapter: 0, specials: 0, share: 0, style: { intuito: 0, ironia: 0 }, sound: true, onboarded: false,
+    chapter: 0, specials: 0, postponed: -1, crateTick: 0, cratesSeen: false, share: 0, style: { intuito: 0, ironia: 0 }, sound: true, onboarded: false,
   };
 }
 
@@ -80,31 +81,56 @@ function makeOrder(id: number, who: Order['who'], wants: Want[]): Order {
   };
 }
 
-function maxOrderLevel(level: number): number {
-  if (level <= 2) return 3;
-  if (level <= 4) return 4;
-  if (level <= 6) return 5;
-  return MAX_LEVEL;
+/** Livello massimo nei capitoli avanzati: cresce con il Livello Redazione */
+const maxOrderLevel = (level: number) => (level <= 4 ? 4 : level <= 6 ? 5 : MAX_LEVEL);
+
+type Chains = Pick<GameState, 'board' | 'unlockedChains'>;
+/** Catene utilizzabili adesso: sbloccate e con il generatore libero sulla plancia */
+export const openChains = ({ board, unlockedChains }: Chains): ChainId[] =>
+  unlockedChains.filter((c) => board.some((p) => p?.kind === 'gen' && p.chain === c && !p.sealed));
+
+/** Livelli [min, max] di ogni oggetto richiesto: la complessità cresce con i capitoli completati. */
+function orderPlan(s: GameState, rng: Rng): [number, number][] {
+  if (s.chapter < 2) return [[2, 3]];
+  if (s.chapter < 4) return rng() < 0.5 ? [[3, 4], [3, 4]] : [[3, 4]];
+  const top: [number, number] = [4, maxOrderLevel(s.level)];
+  return rng() < 0.7 ? [top, [2, 4]] : [top];
 }
 
-export const unlockedChains = (board: Cell[]): ChainId[] =>
-  CHAIN_IDS.filter((c) => board.some((p) => p?.kind === 'gen' && p.chain === c && !p.sealed));
-
 function randomOrder(s: GameState, others: Order[], id: number, rng: Rng): Order {
-  const chains = unlockedChains(s.board);
-  const max = maxOrderLevel(s.level);
-  const min = Math.max(2, max - 3);
-  const taken = new Set(others.flatMap((o) => o.wants.map(wantKey)));
-  const count = s.level >= 2 && rng() < 0.45 ? 2 : 1;
+  const chains = openChains(s);
+  const asked = others.flatMap((o) => o.wants);
+  const taken = new Set(asked.map(wantKey));
+  // Una catena che nessuno sta chiedendo (es. appena sbloccata) ha la precedenza metà delle volte
+  const idle = chains.filter((c) => !asked.some((w) => w.chain === c));
   const wants: Want[] = [];
-  for (let tries = 0; wants.length < count && tries < 40; tries++) {
-    const want: Want = { chain: pick(chains, rng), level: min + Math.floor(rng() ** 1.4 * (max - min + 1)) };
-    if (taken.has(wantKey(want)) && tries < 30) continue;
-    if (wants.some((w) => wantKey(w) === wantKey(want))) continue;
+  for (const [min, max] of orderPlan(s, rng)) {
+    // Il secondo oggetto viene da un'altra catena: servono due filiere aperte insieme
+    const pool = chains.filter((c) => !wants.some((w) => w.chain === c));
+    if (!pool.length) break;
+    const fresh = pool.filter((c) => idle.includes(c));
+    let want: Want;
+    let tries = 0;
+    do {
+      const from = fresh.length && rng() < 0.5 ? fresh : pool;
+      want = { chain: pick(from, rng), level: min + Math.floor(rng() ** 1.4 * (max - min + 1)) };
+    } while (taken.has(wantKey(want)) && ++tries < 30);
     wants.push(want);
   }
   const free = CHAR_IDS.filter((c) => !others.some((o) => o.who === c));
   return makeOrder(id, pick(free, rng), wants);
+}
+
+/** Sostituisce gli ordini che chiedono catene non disponibili (salvataggi importati o modificati a mano). */
+export function repairOrders(s: GameState, rng: Rng = Math.random): GameState {
+  const open = openChains(s);
+  const valid = (o: Order) => o.wants.every((w) => open.includes(w.chain));
+  if (s.orders.every(valid)) return s;
+  const next = { ...s, orders: [...s.orders] };
+  next.orders.forEach((o, i) => {
+    if (!valid(o)) next.orders[i] = randomOrder(next, next.orders.filter((_, j) => j !== i), next.nextId++, rng);
+  });
+  return next;
 }
 
 export const wantKey = (w: { chain: ChainId; level: number }) => `${w.chain}:${w.level}`;
@@ -179,6 +205,33 @@ export function nearestEmpty(board: Cell[], from: number): number {
   return best;
 }
 
+/** Cella in cui far atterrare un nuovo generatore. Mai sopra un altro generatore. */
+export function generatorCell(board: Cell[], orders: Order[]): number {
+  const home = board.findIndex((p) => p?.kind === 'gen');
+  const empty = nearestEmpty(board, home < 0 ? Math.floor(SIZE / 2) : home);
+  if (empty >= 0) return empty;
+  // Plancia piena: prima le celle sigillate, poi i pezzi non richiesti; a parità, il livello più basso
+  const wanted = new Set(orders.flatMap((o) => o.wants.map(wantKey)));
+  const cost = (p: Piece) => p.level + (p.sealed ? 0 : wanted.has(wantKey(p)) ? 200 : 100);
+  let best = -1;
+  board.forEach((p, i) => {
+    if (p?.kind === 'item' && (best < 0 || cost(p) < cost(board[best] as Piece))) best = i;
+  });
+  return best;
+}
+
+/* ---------- Faldoni d'Archivio ---------- */
+
+/** Capitoli completati da cui iniziano ad arrivare */
+const CRATES_FROM = 3;
+/** Celle vuote necessarie per un arrivo, e quante ne restano sempre dopo */
+export const CRATE_MIN_EMPTY = 8;
+export const CRATE_KEEP_EMPTY = 7;
+/** Faldoni ancora chiusi oltre i quali non ne arrivano altri */
+const CRATE_MAX = 4;
+const crateEvery = (chapter: number) => (chapter < 6 ? 5 : 4);
+const crateCount = (chapter: number, rng: Rng) => (chapter < 5 ? 1 : chapter < CHAPTERS.length ? (rng() < 0.5 ? 1 : 2) : 2);
+
 /* ---------- Riduttore ---------- */
 
 export interface Result {
@@ -199,13 +252,41 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
     if (!p?.sealed) return;
     const open: Piece = { id: p.id, kind: p.kind, chain: p.chain, level: p.level };
     s.board[i] = open;
-    events.push({ t: 'unseal', index: i, piece: open });
+    events.push({ t: 'unseal', index: i, piece: open, crate: p.crate === true });
   };
-  const unlockGen = (chain: ChainId): boolean => {
-    const i = s.board.findIndex((p) => p?.kind === 'gen' && p.chain === chain && p.sealed);
-    if (i < 0) return false;
-    unseal(i);
+  /** Rende disponibile una catena. Restituisce true se sulla plancia compare un generatore nuovo. */
+  const unlockChain = (chain: ChainId): boolean => {
+    if (!s.unlockedChains.includes(chain)) s.unlockedChains = [...s.unlockedChains, chain];
+    const at = s.board.findIndex((p) => p?.kind === 'gen' && p.chain === chain);
+    if (at >= 0) {
+      // Partite iniziate con le vecchie regole: il generatore c'è già, al massimo è sotto la polvere
+      if (!s.board[at]?.sealed) return false;
+      unseal(at);
+      return true;
+    }
+    const index = generatorCell(s.board, s.orders);
+    s.board[index] = { id: s.nextId++, kind: 'gen', chain, level: 0 };
+    events.push({ t: 'generator', index, chain });
     return true;
+  };
+  /** Pezzo in omaggio di livello 1-2, se possibile di una catena richiesta da un ordine */
+  const usefulPiece = (): Piece => {
+    const open = openChains(s);
+    const useful = s.orders.flatMap((o) => o.wants.map((w) => w.chain)).filter((c) => open.includes(c));
+    return { id: s.nextId++, kind: 'item', chain: pick(useful.length ? useful : open, rng), level: rng() < 0.5 ? 1 : 2 };
+  };
+  /** Fa arrivare i Faldoni solo se resta spazio per giocare; se non c'è, si riprova alla consegna successiva. */
+  const dropCrates = () => {
+    const empty = s.board.flatMap((p, i) => (p ? [] : [i]));
+    const closed = s.board.filter((p) => p?.crate).length;
+    const count = Math.min(crateCount(s.chapter, rng), empty.length - CRATE_KEEP_EMPTY, CRATE_MAX - closed);
+    if (empty.length < CRATE_MIN_EMPTY || count < 1) return;
+    s.board = [...s.board];
+    const cells = Array.from({ length: count }, () => empty.splice(Math.floor(rng() * empty.length), 1)[0]);
+    cells.forEach((i) => { s.board[i] = { ...usefulPiece(), sealed: true, crate: true }; });
+    events.push({ t: 'crates', cells, first: !s.cratesSeen });
+    s.cratesSeen = true;
+    s.crateTick = 0;
   };
   const addEnergy = (n: number) => {
     s.energy += n;
@@ -302,16 +383,19 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
       s.ordersDone += 1;
       s.share += 1;
       events.push({ t: 'order', who: order.who }, { t: 'reward', coins: order.coins, stars: order.stars });
-      // Ogni consegna spolvera una cella; la 2ª e la 4ª liberano i nuovi generatori
-      const special = (s.ordersDone >= 2 && unlockGen('centralino')) || (s.ordersDone >= 4 && unlockGen('tv'));
-      if (!special) {
-        const dusty = s.board.findIndex((p) => p?.sealed && p.kind === 'item');
-        if (dusty >= 0) unseal(dusty);
-      }
+      // Ogni consegna spolvera una cella, partendo dai generatori ancora coperti delle vecchie partite.
+      // I Faldoni no: si aprono solo con un merge accanto.
+      const covered = s.board.findIndex((p) => p?.sealed && p.kind === 'gen');
+      const dusty = covered >= 0 ? covered : s.board.findIndex((p) => p?.sealed && !p.crate);
+      if (dusty >= 0) unseal(dusty);
       addXp(order.xp);
       const others = s.orders.filter((_, i) => i !== at);
       s.orders = [...s.orders];
       s.orders[at] = randomOrder(s, others, s.nextId++, rng);
+      if (s.chapter >= CRATES_FROM) {
+        s.crateTick += 1;
+        if (s.crateTick >= crateEvery(s.chapter)) dropCrates();
+      }
       return done();
     }
 
@@ -331,9 +415,7 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
         events.push({ t: 'flash', index: action.index, energy: FLASH_ENERGY, piece: null });
         return done();
       }
-      const open = unlockedChains(s.board);
-      const useful = s.orders.flatMap((o) => o.wants.map((w) => w.chain)).filter((c) => open.includes(c));
-      const piece: Piece = { id: s.nextId++, kind: 'item', chain: pick(useful.length ? useful : open, rng), level: rng() < 0.5 ? 1 : 2 };
+      const piece = usefulPiece();
       s.board = [...s.board];
       s.board[action.index] = piece;
       events.push({ t: 'flash', index: action.index, energy: 0, piece });
@@ -391,7 +473,12 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
       s.board = [...s.board];
       addStyle(action.picks);
       events.push({ t: 'story' }, { t: 'reward', coins: ch.reward.coins, stars: 0 });
-      if (ch.reward.unlock) unlockGen(ch.reward.unlock);
+      const arrived = ch.reward.unlock !== undefined && unlockChain(ch.reward.unlock);
+      if (s.chapter >= CRATES_FROM) {
+        // Il generatore nuovo si prende la scena da solo: i Faldoni arrivano alla prossima consegna
+        if (arrived) s.crateTick = crateEvery(s.chapter);
+        else dropCrates();
+      }
       addXp(30 + action.index * 10);
       return done();
     }
@@ -406,9 +493,14 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
       s.chests += reward.chests;
       addStyle(action.picks);
       events.push({ t: 'story' }, { t: 'reward', coins: reward.coins, stars: 0 });
+      dropCrates();
       addXp(60);
       return done();
     }
+
+    case 'postpone':
+      s.postponed = storyStep(s);
+      return done();
 
     case 'sound':
       s.sound = action.on;

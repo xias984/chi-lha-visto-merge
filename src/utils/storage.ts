@@ -1,11 +1,11 @@
-import type { Cell, GameState, Order, PiazzaId, StudioId } from '../types';
+import type { Cell, ChainId, GameState, Order, PiazzaId, StudioId } from '../types';
 import { CHAIN_IDS, MAX_LEVEL } from '../data/items';
 import { CHAR_IDS } from '../data/characters';
 import { CHAPTERS } from '../data/story';
 import { STUDIO } from '../data/studio';
 import { PIAZZA } from '../data/piazza';
 import { isUnlocked } from '../data/scenarios';
-import { newGame, SIZE } from './engine';
+import { generatorCell, newGame, repairOrders, SIZE } from './engine';
 
 const KEY = 'chi-lha-visto-merge:save';
 
@@ -19,6 +19,7 @@ function validCell(v: unknown): v is Cell {
   if (v === null) return true;
   if (!isObj(v) || !isInt(v.id) || !isChain(v.chain)) return false;
   if (v.sealed !== undefined && typeof v.sealed !== 'boolean') return false;
+  if (v.crate !== undefined && (typeof v.crate !== 'boolean' || (v.crate && !(v.sealed && v.kind === 'item')))) return false;
   return v.kind === 'gen' ? v.level === 0 : v.kind === 'item' && isInt(v.level, 1, MAX_LEVEL);
 }
 
@@ -27,6 +28,13 @@ function validOrder(v: unknown): v is Order {
     isInt(v.coins) && isInt(v.stars) && isInt(v.xp) &&
     Array.isArray(v.wants) && v.wants.length >= 1 && v.wants.length <= 2 &&
     v.wants.every((w) => isObj(w) && isChain(w.chain) && isInt(w.level, 1, MAX_LEVEL));
+}
+
+/** Catene sbloccate: il caffè, i generatori già in plancia (anche nei vecchi salvataggi) e i capitoli completati. */
+function deduceChains(board: Cell[], chapter: number, saved: unknown): ChainId[] {
+  return CHAIN_IDS.filter((c) =>
+    c === 'caffe' || board.some((p) => p?.kind === 'gen' && p.chain === c) ||
+    CHAPTERS.slice(0, chapter).some((ch) => ch.reward.unlock === c) || (Array.isArray(saved) && saved.includes(c)));
 }
 
 /** Controlla un salvataggio non fidato. Restituisce null se non è valido. */
@@ -41,9 +49,8 @@ export function parseSave(json: string): GameState | null {
   const { board, orders, studio, style } = d;
   if (!Array.isArray(board) || board.length !== SIZE || !board.every(validCell)) return null;
   const cells = board as Cell[];
-  // Serve esattamente un generatore per catena, e id univoci
-  if (!CHAIN_IDS.every((c) => cells.filter((p) => p?.kind === 'gen' && p.chain === c).length === 1)) return null;
-  if (!cells.some((p) => p?.kind === 'gen' && !p.sealed)) return null;
+  // Al massimo un generatore per catena, e id univoci
+  if (CHAIN_IDS.some((c) => cells.filter((p) => p?.kind === 'gen' && p.chain === c).length > 1)) return null;
   const ids = cells.flatMap((p) => (p ? [p.id] : []));
   if (new Set(ids).size !== ids.length) return null;
   if (!Array.isArray(orders) || orders.length !== 3 || !orders.every(validOrder)) return null;
@@ -60,9 +67,22 @@ export function parseSave(json: string): GameState | null {
     const stage = saved[i.id];
     return [i.id, isInt(stage, 0, i.stages.length) ? stage : 0];
   })) as Record<PiazzaId, number>;
-  const state: GameState = { ...(d as unknown as GameState), share, piazza, piazzaSeen: d.piazzaSeen === true, scenario: 'studio' };
+  const state: GameState = {
+    ...(d as unknown as GameState), share, piazza, piazzaSeen: d.piazzaSeen === true, scenario: 'studio',
+    unlockedChains: deduceChains(cells, d.chapter, d.unlockedChains),
+    postponed: isInt(d.postponed) ? d.postponed : -1,
+    crateTick: isInt(d.crateTick) ? d.crateTick : 0,
+    cratesSeen: d.cratesSeen === true,
+  };
   if (d.scenario === 'piazza' && isUnlocked(state, 'piazza')) state.scenario = 'piazza';
-  return state;
+  // Ogni catena sbloccata deve avere il suo generatore: si aggiunge solo se manca davvero
+  state.board = [...cells];
+  state.unlockedChains.forEach((chain) => {
+    if (state.board.some((p) => p?.kind === 'gen' && p.chain === chain)) return;
+    state.board[generatorCell(state.board, state.orders)] = { id: state.nextId++, kind: 'gen', chain, level: 0 };
+  });
+  if (!state.board.some((p) => p?.kind === 'gen' && !p.sealed)) return null;
+  return repairOrders(state);
 }
 
 export function loadGame(): GameState {

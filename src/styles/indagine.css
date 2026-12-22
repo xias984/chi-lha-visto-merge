@@ -58,7 +58,48 @@
 .result-clue svg { width: 104px; height: 104px; display: block; margin: 0 auto 6px; overflow: hidden; }
 .result-rewards { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-weight: 800; }
 .result-rewards .ui-svg { width: 26px; height: 26px; margin-right: 3px; }
-.unlock { background: #d5f3c4; border-radius: 10px; padding: 6px 12px; font-size: .88rem; }
+/* Ricompensa con generatore: lui in grande, indizio compatto */
+.result { max-height: 100%; overflow-y: auto; }
+.result.with-gen { gap: 9px; padding: 14px 14px 16px; }
+.result.with-gen h3 { font-size: .86rem; }
+.result.with-gen .result-clue { display: grid; grid-template-columns: 48px 1fr; column-gap: 10px; align-items: center; width: 100%; padding: 7px 10px; transform: none; text-align: left; font-size: .8rem; line-height: 1.25; }
+.result.with-gen .result-clue svg { grid-row: span 2; width: 48px; height: 48px; margin: 0; }
+.result-gen { width: 100%; display: grid; justify-items: center; gap: 2px; padding: 9px 10px 11px; border-radius: 18px; background: var(--chain-tint); border: 2.5px solid var(--chain); line-height: 1.25; overflow: hidden; }
+.result-gen small { padding: 3px 12px; border-radius: 10px; background: var(--chain); color: #fff; font-weight: 900; font-size: .82rem; }
+.result-gen b { font-size: 1.16rem; color: var(--chain); }
+.result-gen > span { font-size: .8rem; }
+.result-gen-art { position: relative; width: 116px; height: 116px; margin: 6px 0 2px; animation: gen-in .8s .15s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+.result-gen-art::before { content: ''; position: absolute; inset: -20px; border-radius: 50%; background: radial-gradient(#fff 15%, var(--chain-glow) 45%, transparent 70%); animation: aura 2s infinite ease-in-out; }
+.result-gen-art .piece-svg { position: relative; }
+@keyframes gen-in { from { transform: translateY(-40px) scale(.3) rotate(-14deg); opacity: 0; } }
+
+.scene-actions { display: flex; align-items: center; gap: 7px; flex: none; }
+
+/* Cartello "Nuovo Capitolo, In Onda!" */
+.interlude { position: absolute; inset: 0; z-index: 42; display: grid; place-items: center; padding: 16px; overflow: hidden; background: #0b1130e6; animation: fade .3s; }
+.interlude-rays { position: absolute; left: 50%; top: 50%; width: 900px; height: 900px; margin: -450px; background: repeating-conic-gradient(#ffd34d26 0 10deg, transparent 10deg 20deg); -webkit-mask-image: radial-gradient(#000, transparent 65%); mask-image: radial-gradient(#000, transparent 65%); animation: spin 40s linear infinite; }
+.interlude-card { position: relative; width: 100%; max-width: 330px; max-height: 100%; overflow-y: auto; display: grid; justify-items: center; gap: 9px; padding: 16px 16px 8px; border-radius: 26px; background: linear-gradient(#fffaf0, var(--paper)); border: 3px solid var(--ink); box-shadow: 0 0 0 4px var(--gold), 0 0 60px #ffd34d88; text-align: center; animation: merge-pop .5s; }
+.interlude-tv .ui-svg { display: block; width: 74px; height: 74px; }
+.interlude-kicker { font-weight: 900; font-size: 1.05rem; color: #5a4a78; }
+.interlude h2 { display: flex; align-items: center; gap: 9px; padding: 5px 20px; border-radius: 12px; background: #c5302b; border: 2.5px solid var(--ink); color: #fff; font-size: 1.6rem; line-height: 1.1; text-transform: uppercase; }
+.interlude h2 i { width: 12px; height: 12px; border-radius: 50%; background: #fff; animation: live 1s steps(2) infinite; }
+.interlude-title { width: 100%; padding: 9px 12px; border-radius: 14px; background: #fff; border: 2px solid var(--paper-line); line-height: 1.3; }
+.interlude-title small { font-weight: 800; color: var(--coral-dark); }
+.interlude-title b { display: block; font-size: 1.05rem; }
+.interlude-title p { font-size: .84rem; margin-top: 2px; }
+.interlude .btn { position: relative; overflow: hidden; }
+.interlude-timer { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: #c5302b; transform-origin: 0 50%; animation: timer 4s linear forwards; }
+@keyframes timer { from { transform: scaleX(0); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Archivio Storia */
+.story-bar { display: block; height: 7px; margin-top: 6px; border-radius: 4px; background: #d9bf8a; overflow: hidden; }
+.story-bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(#6fe0d2, #17867f); transition: width .5s; }
+.reward-gen { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: .78rem; font-weight: 800; }
+.reward-gen .piece-svg { width: 26px; height: 26px; flex: none; }
+.aired { margin-top: 10px; color: #ffe48f; font-weight: 800; font-size: .88rem; }
+.aired summary { padding: 9px 4px; cursor: pointer; }
+.aired .chapters { color: var(--ink); }
 @keyframes fade { from { opacity: 0; } }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes bubble { from { transform: translateY(12px); opacity: 0; } }

@@ -1,4 +1,4 @@
-import type { CharId, ChainId, Mood, Style } from '../types';
+import type { CharId, ChainId, GameState, Mood, Style } from '../types';
 
 export type Speaker = CharId | 'telefono' | 'narratore' | 'maschera';
 
@@ -60,7 +60,7 @@ export const CHAPTERS: Chapter[] = [
     teaser: 'Il testimone più affezionato d’Italia ha visto qualcosa. Stavolta con una foto.',
     cost: 6,
     clue: { icon: 'foto', name: 'Foto sfocata', text: 'Una figura mascherata con qualcosa di rosso sotto braccio. E le pantofole.' },
-    reward: { coins: 40, chests: 1, unlock: 'tv' },
+    reward: { coins: 40, chests: 1, unlock: 'fascicoli' },
     lines: [
       { who: 'paola', text: 'Federica, linea 4. È il signor Gino. È la trecentododicesima telefonata dell’anno.' },
       { who: 'gino', mood: 'happy', text: 'Trecentotredicesima! Una volta avete messo giù. Comunque ho visto tutto, e sono già qui: ero in portineria.' },
@@ -84,6 +84,7 @@ export const CHAPTERS: Chapter[] = [
           ] },
         ],
       },
+      { who: 'paola', text: 'Intanto riapro l’Archivio Fascicoli: se quelle pantofole hanno un precedente, è nel terzo cassetto. Quello che si apre a calci.' },
       { who: 'marco', mood: 'happy', text: 'Vado io! Seguo la pista delle pantofole. Dove portano le pantofole?' },
       { who: 'federica', text: 'Prendi il kit, Marco. E un ombrello. Lo so che lo dimenticherai.' },
     ],
@@ -93,7 +94,7 @@ export const CHAPTERS: Chapter[] = [
     teaser: 'Marco è in collegamento da qualche parte. Nemmeno lui sa bene dove.',
     cost: 10,
     clue: { icon: 'scontrino', name: 'Scontrino sospetto', text: '«Sartoria Bottoni: 1 maschera veneziana, 1 panno per ottone. Pagato in monetine.»' },
-    reward: { coins: 55, chests: 1 },
+    reward: { coins: 55, chests: 1, unlock: 'tv' },
     lines: [
       { who: 'federica', text: 'Signor Gino, mi scusi se la interrompo, ho in linea il nostro inviato! Marco, dove sei?' },
       { who: 'marco', mood: 'surprised', text: 'Federica, mi senti? Sono in mezzo alla nebbia. Vedo una sagoma. È immobile. Non risponde alle domande.' },
@@ -116,6 +117,7 @@ export const CHAPTERS: Chapter[] = [
           ] },
         ],
       },
+      { who: 'marco', mood: 'happy', text: 'Rientro alla base! Vi porto il kit: microfono, telecamera, cuffie. C’è tutto, tranne l’ombrello.' },
       { who: 'paola', text: 'Ho richiamato la sartoria: il cliente aveva anche dei gran baffi. Ma li hanno in tanti, no?' },
       { who: 'gino', mood: 'surprised', text: 'Tantissimi! Troppi! Io li porto finti. Cioè, veri. Che ore sono?' },
       { who: 'federica', mood: 'suspicious', text: 'Qui c’è qualcosa che non torna… E ha i baffi.' },
@@ -261,6 +263,9 @@ export const CHAPTERS: Chapter[] = [
   },
 ];
 
+/** Numero del capitolo (da 1) che sblocca la catena, 0 se è disponibile dall'inizio */
+export const unlockChapter = (chain: ChainId): number => CHAPTERS.findIndex((c) => c.reward.unlock === chain) + 1;
+
 /* ---------- Puntate Speciali (endless) ---------- */
 
 const OBJECTS = [
@@ -305,6 +310,14 @@ const GOODBYES = [
 export function specialCost(n: number): number {
   return Math.min(8 + n * 2, 24);
 }
+
+type Progress = Pick<GameState, 'chapter' | 'specials' | 'stars'>;
+/** Tappa della storia in attesa: capitoli e Puntate Speciali numerati di seguito */
+export const storyStep = (s: Progress): number => s.chapter + s.specials;
+/** Stelle Indizio richieste dalla prossima tappa */
+export const storyCost = (s: Progress): number => CHAPTERS[s.chapter]?.cost ?? specialCost(s.specials);
+export const storyReady = (s: Progress): boolean => s.stars >= storyCost(s);
+
 export function specialReward(n: number) {
   return { coins: Math.min(80 + n * 15, 260), chests: 1 };
 }

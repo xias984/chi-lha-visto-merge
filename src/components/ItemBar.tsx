@@ -1,5 +1,6 @@
 import type { Piece } from '../types';
 import { CHAINS, MAX_LEVEL, SELL_VALUE, chainStyle } from '../data/items';
+import { FaldoneIcon } from './icons/FaldoneIcon';
 import { PieceIcon } from './icons/PieceIcon';
 import { BookIcon, CoinIcon, EnergyIcon, InfoIcon } from './icons/UiIcons';
 
@@ -20,16 +21,16 @@ export function ItemBar({ piece, onGenerate, onSell, onRecipe, onCatalog, onRule
       {piece && chain && info ? (
         <>
           {piece.sealed
-            ? <div className="itembar-icon"><PieceIcon chain={piece.chain} level={piece.level} /></div>
+            ? <div className="itembar-icon">{piece.crate ? <FaldoneIcon /> : <PieceIcon chain={piece.chain} level={piece.level} />}</div>
             : (
               <button className="itembar-icon info" style={chainStyle(piece.chain)} onClick={onRecipe} aria-haspopup="dialog" aria-label={`${info.name}: mostra la ricetta della catena`}>
                 <PieceIcon chain={piece.chain} level={piece.level} /><span className="info-badge"><InfoIcon /></span>
               </button>
             )}
           <div className={`itembar-text${piece.sealed ? ' dusty' : ''}`}>
-            <b>{piece.sealed ? 'Cella impolverata' : info.name}</b>
+            <b>{piece.crate ? 'Faldone d’Archivio' : piece.sealed ? 'Cella impolverata' : info.name}</b>
             {piece.sealed
-              ? <small>Fai un merge accanto o consegna un ordine per liberarla.</small>
+              ? <small>{piece.crate ? 'Fai un merge accanto per aprirlo: dentro c’è un pezzo utile.' : 'Fai un merge accanto o consegna un ordine per liberarla.'}</small>
               : <><div className="kind" style={{ color: chain.color }}>{piece.kind === 'gen' ? 'Genera' : `Lv.${piece.level}${piece.level === MAX_LEVEL ? ' max' : ''}`} · {chain.name}</div><small>{info.desc}</small></>}
           </div>
           {!piece.sealed && piece.kind === 'gen' && <button className="btn gold" onClick={onGenerate}>Genera <span className="nowrap"><EnergyIcon />1</span></button>}

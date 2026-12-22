@@ -74,4 +74,4 @@ small { font-size: .75rem; }
 @keyframes steam { 0%, 100% { opacity: .3; transform: translateY(1px); } 50% { opacity: 1; transform: translateY(-1.5px); } }
 @keyframes bob { 50% { transform: translateY(-3px); } }
 @keyframes pulse { 50% { opacity: .45; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; } .floater { animation-duration: 1.3s !important; } .flash-timer .left { animation-duration: 15s !important; } .combo { animation-duration: 1.7s !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; } .floater { animation-duration: 1.3s !important; } .flash-timer .left { animation-duration: 15s !important; } .combo { animation-duration: 1.7s !important; } .arrive-tag { animation-duration: 2.4s !important; } .interlude-timer { animation-duration: 4s !important; } }

@@ -60,6 +60,8 @@
 .piece.sealed > .piece-svg { filter: grayscale(.8) brightness(.9); opacity: .5; }
 .piece.sealed { background: #b7a68c; inset: 4%; box-shadow: inset 0 0 0 2px #8d7b63; border-radius: 9px; }
 .dust { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Faldone d'Archivio: scatola in rilievo su fondo scuro, ben diversa dalla cella impolverata */
+.piece.crate { inset: 3%; padding: 3%; border-radius: 10px; background: radial-gradient(#cbb48c, #9d8460); box-shadow: inset 0 0 0 2px #6b4a2c, inset 0 0 0 3.5px #e8d3a4; }
 .lv { position: absolute; right: 2px; bottom: 1px; padding: 0 4px; border-radius: 7px; font-size: clamp(.56rem, 2.5cqw, .68rem); line-height: 1.45; font-weight: 900; color: #fff; background: #5c4a78; border: 1px solid #fff; pointer-events: none; }
 .lv3, .lv4 { background: #14736d; }
 .lv5 { background: #b03a36; }
@@ -183,6 +185,20 @@
 .burst .reveal { left: -21px; bottom: -20px; width: 42px; height: 104px; border-radius: 0; background: linear-gradient(transparent, #fff3b0dd 55%, #fffbe6); clip-path: polygon(32% 0, 68% 0, 100% 100%, 0 100%); transform-origin: 50% 100%; animation: reveal .9s ease-out forwards; }
 @keyframes cloud { 0% { transform: scale(.4); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(var(--cx, 0), var(--cy, 0)) scale(1.7); opacity: 0; } }
 @keyframes reveal { 0% { transform: scale(.2, 0); opacity: 0; } 30% { transform: none; opacity: 1; } 65% { opacity: .85; } 100% { transform: scale(1.5, 1); opacity: 0; } }
+
+/* Faldone che cade: nuvolette in ritardo come la caduta (CRATE_DELAY in motion.ts) */
+.burst.crate .cloud, .burst.crate i { animation-delay: .82s; animation-fill-mode: both; }
+.burst.crate i { background: #e2d5bd; border-color: #b7a68c; border-radius: 50%; }
+
+/* Nuovo generatore: raggi, anello d'urto ed etichetta all'atterraggio */
+.burst.arrive .rays { width: 210px; height: 210px; margin: -105px; background: repeating-conic-gradient(#ffe48fcc 0 14deg, transparent 14deg 30deg); -webkit-mask-image: radial-gradient(circle, transparent 26px, #000 34px, transparent 68%); mask-image: radial-gradient(circle, transparent 26px, #000 34px, transparent 68%); animation: rays 2.6s .75s linear both; }
+.burst.arrive .ring { animation: ring .7s .85s ease-out both; }
+.burst.arrive i { width: 11px; height: 11px; --r: -84px !important; animation: spark .9s .85s ease-out both; }
+.arrive-tag { position: absolute; left: 0; bottom: 30px; transform: translateX(-50%); padding: 4px 11px; border-radius: 11px; background: linear-gradient(#ffe083, #f3a32c); border: 2px solid var(--ink); color: #552b06; font-size: .8rem; font-weight: 900; white-space: nowrap; box-shadow: 0 4px 10px #0006; animation: tag-in 2.4s .95s both; }
+.arrive-tag.at-left { left: -24px; transform: none; }
+.arrive-tag.at-right { left: auto; right: -24px; transform: none; }
+@keyframes rays { 0% { transform: scale(.3); opacity: 0; } 15%, 75% { opacity: 1; } 100% { transform: rotate(75deg); opacity: 0; } }
+@keyframes tag-in { 0% { opacity: 0; translate: 0 12px; scale: .5; } 12% { opacity: 1; translate: 0 -3px; scale: 1.12; } 20%, 88% { opacity: 1; translate: 0 0; scale: 1; } 100% { opacity: 0; translate: 0 -8px; } }
 
 /* Segnalazione Flash! */
 .flash-bubble { position: absolute; width: 16.667%; aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: auto; transition: left .3s, top .3s; }

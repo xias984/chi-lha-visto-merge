@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Style } from '../types';
+import type { ChainId, Style } from '../types';
 import type { ClueIcon, Line, Speaker } from '../data/story';
+import { CHAINS, chainStyle } from '../data/items';
 import { CHARS } from '../data/characters';
 import { sfx } from '../utils/sound';
 import { useGame } from '../hooks/useGame';
 import { StudioScene } from './icons/StudioScene';
+import { PieceIcon } from './icons/PieceIcon';
 import { Portrait } from './icons/Portraits';
 import { ChestIcon, CoinIcon, PhoneIcon, clueArt } from './icons/UiIcons';
 
@@ -14,9 +16,11 @@ interface Props {
   lines: Line[];
   style: Record<Style, number>;
   /** Assente quando si rivede una scena già completata */
-  result?: { coins: number; chests: number; clue?: { icon: ClueIcon; name: string; text: string }; generator?: string; finale?: boolean };
+  result?: { coins: number; chests: number; clue?: { icon: ClueIcon; name: string; text: string }; generator?: ChainId; finale?: boolean };
   onDone: (picks: Style[]) => void;
   onClose: () => void;
+  /** Mostra il pulsante per chiudere senza completare la scena */
+  canPostpone?: boolean;
 }
 
 /** Durata del sottopancia, uscita compresa */
@@ -28,7 +32,7 @@ const colorOf = (who: Speaker) =>
   who === 'telefono' ? '#e2473f' : who === 'narratore' ? '#5a4a78' : who === 'maschera' ? '#4b3a6d' : CHARS[who].color;
 const isFace = (who: Speaker) => who !== 'telefono' && who !== 'narratore';
 
-export function DialogueScene({ heading, title, lines, style, result, onDone, onClose }: Props) {
+export function DialogueScene({ heading, title, lines, style, result, onDone, onClose, canPostpone }: Props) {
   const { state } = useGame();
   const [queue, setQueue] = useState(lines);
   const [at, setAt] = useState(0);
@@ -79,21 +83,33 @@ export function DialogueScene({ heading, title, lines, style, result, onDone, on
       <div className="scene-bg" aria-hidden="true" inert><StudioScene studio={state.studio} selected={null} onSelect={() => undefined} /></div>
       <header className="scene-head">
         <div><small>{heading}</small><h2>{title}</h2></div>
-        {!ended && <button className="btn small navy" onClick={finish}>{result ? 'Salta' : 'Chiudi'}</button>}
+        {!ended && (
+          <div className="scene-actions">
+            <button className="btn small navy" onClick={finish}>{result ? 'Salta' : 'Chiudi'}</button>
+            {canPostpone && <button className="close" onClick={onClose} aria-label="Rimanda a più tardi">×</button>}
+          </div>
+        )}
       </header>
 
       {intro && !ended && <div className="lower-third"><b><i />IN DIRETTA DA STUDIO 3</b><span>{heading}: {title}</span></div>}
 
       {ended && result ? (
-        <div className="result">
+        <div className={`result${result.generator ? ' with-gen' : ''}`}>
+          {result.generator && (
+            <div className="result-gen" style={chainStyle(result.generator)}>
+              <small>Nuovo generatore sbloccato!</small>
+              <div className="result-gen-art"><PieceIcon chain={result.generator} level={0} /></div>
+              <b>{CHAINS[result.generator].generator.name}</b>
+              <span>{CHAINS[result.generator].generator.desc}</span>
+            </div>
+          )}
           {result.finale && <p className="finale">Caso chiuso! Le Puntate Speciali sono sbloccate.</p>}
           {result.clue ? (
             <><h3>Nuovo indizio in bacheca</h3>
               <div className="result-clue"><svg viewBox="0 0 64 64" aria-hidden="true">{clueArt[result.clue.icon]}</svg><b>{result.clue.name}</b><p>{result.clue.text}</p></div></>
           ) : <h3>Puntata da record d’ascolti!</h3>}
           <div className="result-rewards"><span><CoinIcon />+{result.coins} Monete</span><span><ChestIcon />+{result.chests} {result.chests === 1 ? 'Cofanetto' : 'Cofanetti'} Energia</span></div>
-          {result.generator && <p className="unlock">Generatore sbloccato: <b>{result.generator}</b></p>}
-          <button className="btn gold big" onClick={() => onDone(picks)} autoFocus>Riscuoti</button>
+          <button className="btn gold big" onClick={() => onDone(picks)} autoFocus>{result.generator ? 'Portalo in redazione!' : 'Riscuoti'}</button>
         </div>
       ) : (
         <div className="scene-play" onClick={next}>

@@ -35,6 +35,14 @@
 .chain li { padding: 6px 3px; border-radius: 11px; background: #fdf1d6; display: flex; flex-direction: column; align-items: center; text-align: center; font-size: .74rem; line-height: 1.15; }
 .chain li .piece-svg { width: 48px; height: 48px; }
 .chain li small { font-weight: 900; font-size: .68rem; color: #6b5478; margin: 2px 0; }
+/* Catena ancora da sbloccare con la storia */
+.chain.locked { border: 2px dashed #9a8ba3; background: #efe7f0; }
+.chain.locked header { margin: 0; }
+.chain.locked .chain-gen { position: relative; }
+.chain.locked .piece-svg { filter: grayscale(1); opacity: .45; }
+.chain-lock { position: absolute; right: -5px; bottom: -4px; display: flex; }
+.chain-lock .ui-svg { width: 27px; height: 27px; }
+.chain-when { display: inline-block; margin-top: 3px; padding: 2px 9px; border-radius: 9px; background: #5a4a78; color: #fff; font-size: .74rem; font-weight: 800; }
 .rules { counter-reset: r; display: grid; gap: 8px; }
 .rules li { counter-increment: r; position: relative; padding: 9px 11px 9px 46px; border-radius: 13px; background: #fff; font-size: .86rem; line-height: 1.35; }
 .rules li::before { content: counter(r); position: absolute; left: 10px; top: 10px; width: 26px; height: 26px; border-radius: 50%; background: var(--gold); border: 2px solid var(--ink); text-align: center; line-height: 22px; font-weight: 900; }

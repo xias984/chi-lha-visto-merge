@@ -48,8 +48,11 @@ export function curveFrames(from: Point, to: Point, bend: number, scale: [number
   });
 }
 
+/** Ritardo della caduta di un Faldone (come le nuvolette .burst.crate) */
+export const CRATE_DELAY = 550;
+
 export type PieceMotion =
-  | { kind: 'merge' | 'dust' | 'land' | 'recoil' | 'flash' }
+  | { kind: 'merge' | 'dust' | 'land' | 'recoil' | 'flash' | 'arrive' | 'crate' }
   /** from: spostamento iniziale in celle rispetto alla posizione finale */
   | { kind: 'spawn' | 'slide'; dx: number; dy: number };
 
@@ -69,6 +72,32 @@ export function playPiece(el: HTMLElement, m: PieceMotion): void {
       el.animate(
         [{ transform: 'scale(.7)', filter: 'brightness(2.2)' }, { transform: 'scale(1.18)', filter: 'brightness(1.5)', offset: 0.5 }, { transform: 'scale(1)', filter: 'brightness(1)' }],
         { duration: 650, easing: 'ease-out' },
+      );
+      break;
+    case 'arrive':
+      // Il generatore nuovo scende dall'alto, dopo che lo sketch ha lasciato la scena
+      el.animate(
+        [
+          { transform: `translateY(${-cell * 3.2}px) scale(1.9)`, opacity: 0, filter: 'brightness(2)', easing: 'cubic-bezier(.5, 0, .9, .6)' },
+          { transform: `translateY(${-cell * 2.6}px) scale(1.8)`, opacity: 1, offset: 0.3, easing: 'cubic-bezier(.5, 0, .9, .6)' },
+          { transform: 'scale(1.35, .7)', filter: 'brightness(1.6)', offset: 0.6 },
+          { transform: 'translateY(-16%) scale(.95, 1.18)', offset: 0.76 },
+          { transform: 'scale(1.1, .92)', filter: 'brightness(1)', offset: 0.9 },
+          { transform: 'none', opacity: 1, filter: 'brightness(1)' },
+        ],
+        { duration: 1100, delay: 250, fill: 'backwards' },
+      );
+      break;
+    case 'crate':
+      // Aspetta che gli oggetti consegnati siano partiti, poi cade con un tonfo
+      el.animate(
+        [
+          { transform: `translateY(${-cell * 1.8}px) rotate(-9deg)`, opacity: 0, easing: 'ease-in' },
+          { transform: 'scale(1.16, .76)', opacity: 1, offset: 0.55 },
+          { transform: 'translateY(-8%) rotate(3deg)', offset: 0.78 },
+          { transform: 'none', opacity: 1 },
+        ],
+        { duration: 520, delay: CRATE_DELAY, fill: 'backwards' },
       );
       break;
     case 'land':
