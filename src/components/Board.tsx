@@ -1,38 +1,64 @@
-import { useMemo, useRef, type CSSProperties } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import type { Piece } from '../types';
-import { useGame, type BoardFx } from '../hooks/useGame';
+import { FLASH_MS, useBoardFx, useGame, type BoardFx, type Flash } from '../hooks/useGame';
 import { useBoardDrag } from '../hooks/useBoardDrag';
+import { useStable } from '../hooks/useStable';
 import { CHAINS } from '../data/items';
-import { COLS, canMerge, wantKey } from '../utils/engine';
+import { COLS, ROWS, canMerge, findPair, wantKey, type DropKind } from '../utils/engine';
+import { playPiece } from '../utils/motion';
 import { PieceIcon } from './icons/PieceIcon';
-import { EnergyIcon } from './icons/UiIcons';
+import { EnergyIcon, FlashTvIcon } from './icons/UiIcons';
 
 interface Props { selected: number; onTap: (i: number) => void; onDrop: (from: number, to: number) => void }
 
+const HINT_MS = 4500;
+
+const colOf = (i: number) => i % COLS;
+const rowOf = (i: number) => Math.floor(i / COLS);
+const centerStyle = (i: number): CSSProperties => ({ left: `${(colOf(i) + 0.5) * (100 / COLS)}%`, top: `${(rowOf(i) + 0.5) * (100 / ROWS)}%` });
+
 function labelOf(p: Piece | null, i: number): string {
-  const at = `riga ${Math.floor(i / COLS) + 1}, colonna ${(i % COLS) + 1}`;
+  const at = `riga ${rowOf(i) + 1}, colonna ${colOf(i) + 1}`;
   if (!p) return `Cella vuota, ${at}`;
   if (p.sealed) return `Cella impolverata, ${at}`;
   return p.kind === 'gen' ? `Generatore ${CHAINS[p.chain].generator.name}, ${at}` : `${CHAINS[p.chain].items[p.level - 1].name}, livello ${p.level}, ${at}`;
 }
 
-function PieceView({ piece, wanted, fx }: { piece: Piece; wanted: boolean; fx?: BoardFx }) {
+interface PieceProps {
+  piece: Piece;
+  wanted: boolean;
+  fx?: BoardFx;
+  /** Indice della cella gemella da suggerire, -1 se non c'è */
+  hint: number;
+  index: number;
+}
+
+const PieceView = memo(function PieceView({ piece, wanted, fx, hint, index }: PieceProps) {
+  const el = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!el.current || !fx) return;
+    if (fx.kind === 'spawn' || fx.kind === 'slide') {
+      const from = fx.from ?? fx.index;
+      playPiece(el.current, { kind: fx.kind, dx: colOf(from) - colOf(fx.index), dy: rowOf(from) - rowOf(fx.index) });
+    } else playPiece(el.current, { kind: fx.kind });
+  }, [fx]);
+
   const cls = ['piece'];
   let style: CSSProperties | undefined;
   if (piece.kind === 'gen') cls.push('gen');
   if (piece.sealed) cls.push('sealed');
   if (wanted) cls.push('wanted');
-  if (fx?.kind === 'merge') cls.push('fx-merge');
-  if (fx?.kind === 'dust') cls.push('fx-dust');
-  if (fx?.kind === 'spawn' && fx.from !== undefined) {
-    cls.push('fx-spawn');
-    const dx = (fx.from % COLS) - (fx.index % COLS);
-    const dy = Math.floor(fx.from / COLS) - Math.floor(fx.index / COLS);
-    style = { '--dx': `${dx * 108}%`, '--dy': `${dy * 108}%` } as CSSProperties;
+  if (hint >= 0) {
+    const dx = colOf(hint) - colOf(index);
+    const dy = rowOf(hint) - rowOf(index);
+    const len = Math.hypot(dx, dy) || 1;
+    cls.push('hint');
+    style = { '--hx': `${(dx / len) * 11}%`, '--hy': `${(dy / len) * 11}%`, '--hr': `${dx < 0 ? -6 : 6}deg` } as CSSProperties;
   }
   return (
-    <div className={cls.join(' ')} style={style}>
+    <div className={cls.join(' ')} style={style} ref={el}>
       <PieceIcon chain={piece.chain} level={piece.level} />
       {piece.kind === 'item' && !piece.sealed && <span className={`lv lv${piece.level}`}>Lv.{piece.level}</span>}
       {piece.kind === 'gen' && !piece.sealed && <span className="bolt"><EnergyIcon /></span>}
@@ -45,42 +71,116 @@ function PieceView({ piece, wanted, fx }: { piece: Piece; wanted: boolean; fx?: 
       )}
     </div>
   );
+});
+
+interface CellProps {
+  index: number;
+  piece: Piece | null;
+  selected: boolean;
+  /** Evidenziazione "selezionata", spenta durante il trascinamento */
+  lit: boolean;
+  match: boolean;
+  lifted: boolean;
+  over: DropKind | null;
+  wanted: boolean;
+  hint: number;
+  fx?: BoardFx;
+  onTap: (i: number) => void;
+}
+
+const BoardCell = memo(function BoardCell({ index, piece, selected, lit, match, lifted, over, wanted, hint, fx, onTap }: CellProps) {
+  const cls = ['cell'];
+  if ((index + rowOf(index)) % 2) cls.push('alt');
+  if (lit) cls.push('selected');
+  if (match) cls.push('match');
+  if (lifted) cls.push('lifted');
+  if (over) cls.push(`over-${over}`);
+  // La cella è un contesto di sovrapposizione: chi si anima deve stare sopra le vicine
+  if (fx || hint >= 0) cls.push('busy');
+  return (
+    <div className={cls.join(' ')} data-cell={index} role="button" tabIndex={0} aria-label={labelOf(piece, index)} aria-pressed={selected}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(index); } }}>
+      {piece && <PieceView key={piece.id} piece={piece} wanted={wanted} fx={fx} hint={hint} index={index} />}
+    </div>
+  );
+});
+
+const Burst = memo(function Burst({ f }: { f: BoardFx }) {
+  const big = f.kind === 'merge' && f.level >= 4;
+  const count = big ? 18 : 8;
+  return (
+    <div className={`burst ${f.kind}${big ? ' big' : ''}`} style={centerStyle(f.index)}>
+      {big && <b className="ring" />}
+      {f.kind === 'dust' && <><b className="reveal" /><b className="cloud" /><b className="cloud" /><b className="cloud" /><b className="cloud" /><b className="cloud" /></>}
+      {Array.from({ length: count }, (_, n) => (
+        <i key={n} style={{ '--a': `${(n * 360) / count}deg`, '--r': `${big ? (n % 3 === 0 ? -78 : -56) : -44}px` } as CSSProperties} />
+      ))}
+    </div>
+  );
+});
+
+function FlashBubble({ flash, onPop }: { flash: Flash; onPop: () => void }) {
+  // Se la vista viene riaperta, il conto alla rovescia riprende dal punto giusto
+  const [elapsed] = useState(() => Math.max(0, FLASH_MS - (flash.until - Date.now())));
+  return (
+    <button className={`flash-bubble${flash.leaving ? ' leaving' : ''}`} style={centerStyle(flash.index)} onClick={onPop} disabled={flash.leaving}
+      aria-label="Segnalazione Flash! Tocca per il bonus">
+      <span className="flash-body">
+        <FlashTvIcon />
+        <svg className="flash-timer" viewBox="0 0 44 44" aria-hidden="true">
+          <circle cx="22" cy="22" r="20" />
+          <circle cx="22" cy="22" r="20" className="left" pathLength={100} style={{ animationDuration: `${FLASH_MS}ms`, animationDelay: `-${elapsed}ms` }} />
+        </svg>
+      </span>
+      <span className={`flash-tag${colOf(flash.index) === 0 ? ' at-left' : colOf(flash.index) === COLS - 1 ? ' at-right' : ''}`}>Segnalazione Flash!</span>
+    </button>
+  );
 }
 
 export function Board({ selected, onTap, onDrop }: Props) {
-  const { state, fx } = useGame();
+  const { state } = useGame();
+  const { fx, flash, popFlash } = useBoardFx();
   const { board, orders } = state;
   const gridRef = useRef<HTMLDivElement>(null);
+  const tap = useStable(onTap);
   const { drag, ghostRef, ghostTransform, handlers } = useBoardDrag({ gridRef, board, onTap, onDrop });
   const wanted = useMemo(() => new Set(orders.flatMap((o) => o.wants.map(wantKey))), [orders]);
+  const fxAt = useMemo(() => new Map(fx.map((f) => [f.index, f])), [fx]);
   const active = drag ? board[drag.from] : selected >= 0 ? board[selected] : null;
   const ghost = drag ? board[drag.from] : null;
+
+  // Suggerimento discreto dopo qualche secondo senza toccare la griglia
+  const [hint, setHint] = useState<[number, number] | null>(null);
+  const [touches, setTouches] = useState(0);
+  const dragging = drag !== null;
+  useEffect(() => {
+    setHint(null);
+    if (dragging) return;
+    const t = setTimeout(() => setHint(findPair(board, wanted)), HINT_MS);
+    return () => clearTimeout(t);
+  }, [board, wanted, selected, dragging, touches]);
 
   return (
     <div className="board-wrap">
       <div className="board" data-tour="board">
-        <div className="grid" ref={gridRef} role="group" aria-label="Griglia di merge 6 per 7" {...handlers}>
-          {board.map((p, i) => {
-            const cls = ['cell'];
-            if ((i + Math.floor(i / COLS)) % 2) cls.push('alt');
-            if (selected === i && !drag) cls.push('selected');
-            if (active && p && canMerge(active, p)) cls.push('match');
-            if (drag?.from === i) cls.push('lifted');
-            if (drag && drag.over === i && drag.from !== i) cls.push(`over-${drag.kind}`);
-            return (
-              <div key={i} className={cls.join(' ')} role="button" tabIndex={0} aria-label={labelOf(p, i)} aria-pressed={selected === i}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(i); } }}>
-                {p && <PieceView key={p.id} piece={p} wanted={!p.sealed && p.kind === 'item' && wanted.has(wantKey(p))} fx={fx.find((f) => f.index === i)} />}
-              </div>
-            );
-          })}
-        </div>
-        <div className="fx-layer" aria-hidden="true">
-          {fx.filter((f) => f.kind !== 'spawn').map((f) => (
-            <div key={f.key} className={`burst ${f.kind}`} style={{ left: `${((f.index % COLS) + 0.5) * (100 / COLS)}%`, top: `${(Math.floor(f.index / COLS) + 0.5) * (100 / 7)}%` }}>
-              {Array.from({ length: 8 }, (_, n) => <i key={n} style={{ '--a': `${n * 45}deg` } as CSSProperties} />)}
-            </div>
+        <div className="grid" ref={gridRef} role="group" aria-label="Griglia di merge 6 per 7" {...handlers}
+          onPointerDownCapture={() => setTouches((n) => n + 1)}>
+          {board.map((p, i) => (
+            <BoardCell key={i} index={i} piece={p}
+              selected={selected === i}
+              lit={selected === i && !drag}
+              match={!!active && !!p && canMerge(active, p)}
+              lifted={drag?.from === i}
+              over={drag && drag.over === i && drag.from !== i ? drag.kind : null}
+              wanted={!!p && !p.sealed && p.kind === 'item' && wanted.has(wantKey(p))}
+              hint={hint ? (hint[0] === i ? hint[1] : hint[1] === i ? hint[0] : -1) : -1}
+              fx={fxAt.get(i)}
+              onTap={tap} />
           ))}
+        </div>
+        <div className="fx-layer">
+          <div aria-hidden="true">{fx.filter((f) => f.kind === 'merge' || f.kind === 'dust' || f.kind === 'flash').map((f) => <Burst key={f.key} f={f} />)}</div>
+          {flash && <FlashBubble key={flash.key} flash={flash} onPop={popFlash} />}
         </div>
       </div>
       {ghost && createPortal(

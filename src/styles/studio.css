@@ -28,3 +28,18 @@
 @keyframes stage-in { from { transform: scale(.75); opacity: 0; } }
 @keyframes march { to { stroke-dashoffset: -11; } }
 @keyframes live { 50% { opacity: .15; } }
+
+/* Studio vivo */
+.onair { animation: onair 1.8s infinite ease-in-out; }
+.vapor path { animation: vapor 3.2s infinite ease-out; }
+.vapor path:nth-child(2) { animation-delay: 1.1s; }
+.vapor path:nth-child(3) { animation-delay: 2.1s; }
+.wave { animation: wave 1.6s infinite linear; }
+.bulb { animation: bulb .6s ease-out forwards; }
+.party { animation: party 1s ease-out forwards; }
+@keyframes onair { 50% { opacity: .35; } }
+@keyframes vapor { 0% { transform: translateY(3px); opacity: 0; } 30% { opacity: .75; } 100% { transform: translateY(-11px); opacity: 0; } }
+/* il tracciato si ripete ogni 24 unità: lo scorrimento non ha stacchi */
+@keyframes wave { to { transform: translateX(-24px); } }
+@keyframes bulb { 0% { opacity: 0; } 14% { opacity: .92; } 34% { opacity: .25; } 46% { opacity: .7; } 100% { opacity: 0; } }
+@keyframes party { 0% { transform: rotate(var(--a)) translateY(-8px) scale(.2); opacity: 1; } 65% { opacity: 1; } 100% { transform: rotate(var(--a)) translateY(var(--r)) scale(1.1) rotate(160deg); opacity: 0; } }

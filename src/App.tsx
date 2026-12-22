@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { TabId } from './types';
-import { GameContext, useGameStore } from './hooks/useGame';
+import { BoardFxContext, GameContext, OverlayContext, useGame, useGameStore } from './hooks/useGame';
 import { SvgDefs } from './components/icons/SvgDefs';
 import { TopBar } from './components/TopBar';
 import { BottomNav } from './components/BottomNav';
@@ -12,17 +12,34 @@ import { SettingsModal } from './components/SettingsModal';
 import { CatalogModal } from './components/CatalogModal';
 import { Onboarding } from './components/Onboarding';
 import { Feedback } from './components/Feedback';
+import { BustaModal } from './components/BustaModal';
+import { SHARE_GOAL } from './utils/engine';
 
 type ModalId = 'energy' | 'settings' | 'catalog' | 'rules' | null;
 
+function GameProvider({ children }: { children: ReactNode }) {
+  const { game, board, overlay } = useGameStore();
+  return (
+    <GameContext.Provider value={game}>
+      <BoardFxContext.Provider value={board}>
+        <OverlayContext.Provider value={overlay}>{children}</OverlayContext.Provider>
+      </BoardFxContext.Provider>
+    </GameContext.Provider>
+  );
+}
+
 export function App() {
-  const game = useGameStore();
+  return <GameProvider><Shell /></GameProvider>;
+}
+
+function Shell() {
+  const { state } = useGame();
   const [tab, setTab] = useState<TabId>('redazione');
   const [modal, setModal] = useState<ModalId>(null);
   const close = () => setModal(null);
 
   return (
-    <GameContext.Provider value={game}>
+    <>
       <SvgDefs />
       <div className="frame">
         <TopBar onEnergy={() => setModal('energy')} onSettings={() => setModal('settings')} />
@@ -38,8 +55,9 @@ export function App() {
           <SettingsModal onClose={close} onRules={() => setModal('rules')} onReset={() => { close(); setTab('redazione'); }} />
         )}
         {(modal === 'catalog' || modal === 'rules') && <CatalogModal key={modal} initial={modal === 'rules' ? 'regole' : 'catene'} onClose={close} />}
-        {!game.state.onboarded && tab === 'redazione' && !modal && <Onboarding />}
+        {state.share >= SHARE_GOAL && tab === 'redazione' && !modal && <BustaModal />}
+        {!state.onboarded && tab === 'redazione' && !modal && <Onboarding />}
       </div>
-    </GameContext.Provider>
+    </>
   );
 }

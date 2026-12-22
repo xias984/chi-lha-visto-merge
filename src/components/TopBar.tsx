@@ -19,14 +19,14 @@ export function TopBar({ onEnergy, onSettings }: Props) {
         </svg>
         <b>{state.level}</b>
       </div>
-      <button className="pill energy" onClick={onEnergy} data-tour="energy" aria-label={`Energia ${state.energy} su ${MAX_ENERGY}. Ricarica`}>
+      <button className="pill energy" data-counter="energy" onClick={onEnergy} data-tour="energy" aria-label={`Energia ${state.energy} su ${MAX_ENERGY}. Ricarica`}>
         <EnergyIcon />
         <span className="pill-text"><b>{state.energy}</b><small>{timer ?? 'Piena'}</small></span>
         <i className="plus">+</i>
         {state.chests > 0 && <i className="dot">{state.chests}</i>}
       </button>
-      <div className="pill" title="Monete Audience" role="img" aria-label={`Monete Audience: ${state.coins}`}><CoinIcon /><b>{state.coins}</b></div>
-      <div className="pill" title="Stelle Indizio" role="img" aria-label={`Stelle Indizio: ${state.stars}`}><ClueStarIcon /><b>{state.stars}</b></div>
+      <div className="pill" data-counter="coins" title="Monete Audience" role="img" aria-label={`Monete Audience: ${state.coins}`}><CoinIcon /><b>{state.coins}</b></div>
+      <div className="pill" data-counter="stars" title="Stelle Indizio" role="img" aria-label={`Stelle Indizio: ${state.stars}`}><ClueStarIcon /><b>{state.stars}</b></div>
       <button className="icon-btn" onClick={onSettings} aria-label="Impostazioni"><GearIcon /></button>
     </header>
   );

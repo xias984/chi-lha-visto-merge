@@ -38,11 +38,16 @@ export const sfx = {
   tap: () => tone(620, 0, 0.05, { vol: 0.04 }),
   move: () => tone(300, 0, 0.08, { vol: 0.06, to: 380 }),
   spawn: () => tone(380, 0, 0.12, { vol: 0.08, to: 720 }),
-  merge: (level: number) => {
-    const f = note(SCALE[Math.min(level, SCALE.length - 1)]);
+  /** Il tono sale con il livello e, a ogni merge della combo, di un altro gradino della scala */
+  merge: (level: number, combo = 1) => {
+    const step = SCALE[Math.min(combo - 1, SCALE.length - 1)];
+    const f = note(SCALE[Math.min(level, SCALE.length - 1)] + step);
     tone(f, 0, 0.16, { to: f * 1.5 });
     tone(f * 2, 0.07, 0.22, { type: 'triangle', vol: 0.07 });
   },
+  combo: () => [24, 28, 31].forEach((n, i) => tone(note(n), 0.1 + i * 0.05, 0.12, { type: 'triangle', vol: 0.05 })),
+  flash: () => [16, 23].forEach((n, i) => tone(note(n), i * 0.08, 0.2, { vol: 0.06 })),
+  pop: () => { tone(520, 0, 0.07, { vol: 0.1, to: 1300 }); tone(note(24), 0.06, 0.25, { type: 'triangle', vol: 0.06 }); },
   dust: () => tone(180, 0, 0.14, { type: 'triangle', vol: 0.06, to: 520 }),
   deliver: () => [12, 16, 19].forEach((n, i) => tone(note(n), i * 0.09, 0.45, { vol: 0.09 })),
   coin: () => [19, 24].forEach((n, i) => tone(note(n), i * 0.06, 0.14, { type: 'triangle', vol: 0.06 })),

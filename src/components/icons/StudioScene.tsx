@@ -1,8 +1,22 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import type { StudioId } from '../../types';
 import { STUDIO } from '../../data/studio';
 import { INK, L, O, Shine, Star, Steam, g } from './shared';
 import { FedericaArt } from './Portraits';
+
+/** Vapore che sale e svanisce, più lento di quello della macchina del caffè */
+const Vapor = ({ x, y }: { x: number; y: number }) => (
+  <g className="vapor" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" pointerEvents="none">
+    <path d={`M${x - 3} ${y}q-3-3 0-6t0-5`} /><path d={`M${x + 3} ${y}q-3-3 0-6t0-5`} /><path d={`M${x} ${y - 2}q3-3 0-6t0-5`} />
+  </g>
+);
+
+/** Linea di segnale che scorre dentro un monitor */
+const Wave = ({ x, y, w, h, color = '#7dff9d' }: { x: number; y: number; w: number; h: number; color?: string }) => (
+  <svg x={x} y={y} width={w} height={h} viewBox={`0 0 ${w} 14`} preserveAspectRatio="none" overflow="hidden" pointerEvents="none">
+    <path className="wave" d={`M0 7${'h4l2-4 3 9 3-11 3 8 2-2h7'.repeat(Math.ceil(w / 24) + 1)}`} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
+  </svg>
+);
 
 type Art = (stage: number) => ReactNode;
 
@@ -74,7 +88,7 @@ const Centralino: Art = (s) => {
   return (
     <>
       <ellipse cx="55" cy="232" rx="48" ry="6" fill="#0b1433" opacity=".3" />
-      {s >= 3 && <><path d="M12 148h86v36H12z" fill={g('dark')} {...O} />{[0, 1, 2].map((i) => <g key={i}><rect x={17 + i * 27} y="153" width="22" height="17" rx="2.5" fill={g('screen')} {...O} strokeWidth="1.5" /><path d={`M${20 + i * 27} 163l4-5 4 6 4-4 4 2`} fill="none" stroke="#fff" strokeWidth="1.5" /></g>)}{[22, 34, 46, 58, 70, 82].map((x, i) => <circle key={x} cx={x} cy="177" r="2.5" fill={i % 2 ? '#7dff9d' : '#ff6a5c'} className={i % 2 ? 'blink-live' : 'pulse'} />)}</>}
+      {s >= 3 && <><path d="M12 148h86v36H12z" fill={g('dark')} {...O} />{[0, 1, 2].map((i) => <g key={i}><rect x={17 + i * 27} y="153" width="22" height="17" rx="2.5" fill={g('screen')} {...O} strokeWidth="1.5" /><Wave x={18.5 + i * 27} y={155} w={19} h={13} color="#fff" /></g>)}{[22, 34, 46, 58, 70, 82].map((x, i) => <circle key={x} cx={x} cy="177" r="2.5" fill={i % 2 ? '#7dff9d' : '#ff6a5c'} className={i % 2 ? 'blink-live' : 'pulse'} />)}</>}
       <path d="M16 194v36M94 194v36" {...L} strokeWidth="5" />
       <path d="M12 192h86v28q0 4-4 4H16q-4 0-4-4z" fill={s >= 2 ? g('purple') : g('brown')} {...O} />
       <path d="M8 185h94v9H8z" fill={s >= 2 ? g('gold') : g('folder')} {...O} />
@@ -168,9 +182,11 @@ interface Props {
   studio: Record<StudioId, number>;
   selected: StudioId | null;
   onSelect: (id: StudioId) => void;
+  /** Elemento appena potenziato, da festeggiare */
+  burst?: { key: number; id: StudioId } | null;
 }
 
-export function StudioScene({ studio, selected, onSelect }: Props) {
+export function StudioScene({ studio, selected, onSelect, burst }: Props) {
   const hot = (id: StudioId, art: ReactNode) => {
     const info = STUDIO.find((i) => i.id === id);
     const [x, y, w, h] = HIT[id];
@@ -186,6 +202,7 @@ export function StudioScene({ studio, selected, onSelect }: Props) {
       </g>
     );
   };
+  const cup = [[208.5, 186], [218, 183], [230.5, 181], [230.5, 181]][studio.scrivania];
   const total = Object.values(studio).reduce((a, b) => a + b, 0);
   return (
     <svg viewBox="0 0 360 300" className="studio-svg" role="group" aria-label="Lo Studio 3: tocca un elemento per potenziarlo">
@@ -201,9 +218,27 @@ export function StudioScene({ studio, selected, onSelect }: Props) {
       {hot('centralino', Centralino(studio.centralino))}
       {hot('caffe', Caffe(studio.caffe))}
       <g transform="translate(134 118) scale(.77)" pointerEvents="none"><FedericaArt mood={total > 6 ? 'happy' : 'neutral'} /></g>
+      <g pointerEvents="none">
+        <rect x="100" y="127" width="44" height="15" rx="4" fill={g('dark')} {...O} strokeWidth="1.8" /><g className="onair"><rect x="102.5" y="129.5" width="39" height="10" rx="2.5" fill="#ff3b30" /><circle cx="108" cy="134.5" r="2.2" fill="#fff" /></g><text x="125" y="137" className="tv-text" fontSize="6.6">IN ONDA</text>
+        <rect x="216" y="126" width="38" height="19" rx="3.5" fill={g('dark')} {...O} strokeWidth="1.8" /><rect x="219" y="129" width="32" height="13" rx="1.5" fill="#10261f" /><Wave x={219} y={129} w={32} h={13} />
+      </g>
       {hot('scrivania', Scrivania(studio.scrivania))}
+      <Vapor x={cup[0]} y={cup[1]} />{studio.caffe === 0 && <Vapor x={308} y={189} />}
       {hot('luci', Luci(studio.luci))}
       {studio.luci >= 2 && <g onClick={() => onSelect('luci')} className="hot"><Camera stage={studio.luci} /></g>}
+      {burst && (() => {
+        const [x, y, w, h] = HIT[burst.id];
+        return (
+          <g key={burst.key} pointerEvents="none">
+            <rect width="360" height="300" fill="#fffbe6" className="bulb" opacity="0" />
+            <g transform={`translate(${x + w / 2} ${y + h / 2})`}>
+              {Array.from({ length: 12 }, (_, i) => (
+                <g key={i} className="party" style={{ '--a': `${i * 30}deg`, '--r': `${i % 2 ? -62 : -92}px` } as CSSProperties}><Star x={0} y={0} r={i % 2 ? 7 : 10} fill={i % 3 ? g('gold') : g('teal')} /></g>
+              ))}
+            </g>
+          </g>
+        );
+      })()}
     </svg>
   );
 }

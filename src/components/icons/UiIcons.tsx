@@ -26,6 +26,20 @@ export const ChestIcon = () => (
     <circle cx="32" cy="35" r="10" fill={g('navy')} {...O} /><path d={BOLT} transform="translate(25.8 26) scale(.8 .76)" fill={g('gold')} {...O} strokeWidth="1.5" />
   </Svg>
 );
+export const EnvelopeIcon = () => (
+  <Svg vb="0 0 64 64">
+    <rect x="5" y="15" width="54" height="38" rx="5" fill={g('cream')} {...O} /><path d="M7 51 26 33M57 51 38 33" {...L} strokeWidth="1.8" />
+    <path d="M6 17q26 40 52 0-1-2-4-2H10q-3 0-4 2z" fill={g('gold')} {...O} /><circle cx="32" cy="36" r="9" fill={g('coral')} {...O} /><Star x={32} y={36.5} r={5.5} fill="#ffe48f" sw={1} />
+    <Shine d="M13 20h9" w={2.4} />
+  </Svg>
+);
+export const FlashTvIcon = () => (
+  <Svg vb="0 0 64 64">
+    <path d="m22 6 10 12L42 6" {...L} strokeWidth="3" /><circle cx="22" cy="6" r="3" fill={g('coral')} {...O} strokeWidth="1.5" /><circle cx="42" cy="6" r="3" fill={g('coral')} {...O} strokeWidth="1.5" />
+    <rect x="9" y="17" width="46" height="36" rx="9" fill={g('orange')} {...O} /><rect x="14" y="22" width="36" height="26" rx="6" fill={g('screen')} {...O} strokeWidth="1.8" />
+    <path d={BOLT} transform="translate(24 24) scale(1.06 1.04)" fill={g('gold')} {...O} strokeWidth="1.8" /><Shine d="M18 30q0-4 4-4" />
+  </Svg>
+);
 export const GearIcon = () => (
   <Svg>
     <g fill={g('steel')} {...O} strokeWidth="1.9">

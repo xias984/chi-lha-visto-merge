@@ -3,6 +3,7 @@ import { originOf, useGame } from '../hooks/useGame';
 import { canMerge, dropKind } from '../utils/engine';
 import { sfx } from '../utils/sound';
 import { OrdersBar } from './OrdersBar';
+import { ShareBar } from './ShareBar';
 import { Board } from './Board';
 import { ItemBar } from './ItemBar';
 
@@ -13,9 +14,9 @@ export function RedazioneTab({ onCatalog, onRules }: { onCatalog: () => void; on
   const { board } = state;
   const selected = selectedId === null ? -1 : board.findIndex((p) => p?.id === selectedId);
 
-  const drop = (from: number, to: number) => {
+  const drop = (from: number, to: number, glide = false) => {
     const piece = board[from];
-    const merged = dispatch({ type: 'drop', from, to }).find((e) => e.t === 'merge');
+    const merged = dispatch({ type: 'drop', from, to, glide }).find((e) => e.t === 'merge');
     setSelectedId(merged ? merged.id : piece && !piece.sealed ? piece.id : null);
   };
 
@@ -25,7 +26,7 @@ export function RedazioneTab({ onCatalog, onRules }: { onCatalog: () => void; on
     if (current && selected !== i) {
       const merge = target !== null && canMerge(current, target);
       const move = target === null && dropKind(board, selected, i) === 'move';
-      if (merge || move) { drop(selected, i); return; }
+      if (merge || move) { drop(selected, i, true); return; }
     }
     if (target && selected === i) {
       if (target.kind === 'gen' && !target.sealed) dispatch({ type: 'generate', index: i });
@@ -39,7 +40,8 @@ export function RedazioneTab({ onCatalog, onRules }: { onCatalog: () => void; on
   return (
     <div className="redazione">
       <OrdersBar />
-      <Board selected={selected} onTap={tap} onDrop={drop} />
+      <ShareBar />
+      <Board selected={selected} onTap={tap} onDrop={(from, to) => drop(from, to)} />
       <ItemBar
         piece={selected >= 0 ? board[selected] : null}
         onGenerate={() => dispatch({ type: 'generate', index: selected })}

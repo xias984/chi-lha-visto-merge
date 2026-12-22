@@ -13,6 +13,14 @@ export const REFILL_COST = 25;
 export const REFILL_AMOUNT = 50;
 export const CHEST_ENERGY = 40;
 const LUCKY_CHANCE = 0.1;
+/** Ordini necessari per riempire la barra "Share della Puntata" */
+export const SHARE_GOAL = 4;
+export const BUSTA_ENERGY = 10;
+export const BUSTA_COINS = 25;
+export const FLASH_ENERGY = 2;
+/** Merge consecutivi da cui la combo viene annunciata e premiata */
+export const COMBO_MIN = 3;
+const comboCoins = (count: number) => (count < COMBO_MIN ? 0 : count < 5 ? 2 : 3);
 
 export const xpNeeded = (level: number) => 50 + 35 * (level - 1);
 /** Energia mediamente necessaria per ottenere un oggetto */
@@ -55,7 +63,7 @@ export function newGame(now: number): GameState {
     version: 1, board, orders, nextId: id,
     energy: MAX_ENERGY, energyTs: now, chests: 1, coins: 20, stars: 0, xp: 0, level: 1, ordersDone: 0,
     studio: { scrivania: 0, schermo: 0, bacheca: 0, centralino: 0, luci: 0, caffe: 0, satellite: 0 },
-    chapter: 0, specials: 0, style: { intuito: 0, ironia: 0 }, sound: true, onboarded: false,
+    chapter: 0, specials: 0, share: 0, style: { intuito: 0, ironia: 0 }, sound: true, onboarded: false,
   };
 }
 
@@ -138,12 +146,33 @@ function neighbours(i: number): number[] {
   return out;
 }
 
-function nearestEmpty(board: Cell[], from: number): number {
+/** Coppia fondibile più vicina, lasciando per ultimi gli oggetti già richiesti da un ordine. */
+export function findPair(board: Cell[], wanted: ReadonlySet<string>): [number, number] | null {
+  let best: [number, number] | null = null;
+  let bestScore = Infinity;
+  for (let i = 0; i < SIZE; i++) {
+    const a = board[i];
+    if (!a) continue;
+    for (let j = i + 1; j < SIZE; j++) {
+      const b = board[j];
+      if (!b || !canMerge(a, b)) continue;
+      const score = distance(i, j) + (wanted.has(wantKey(a)) ? 100 : 0);
+      if (score < bestScore) { bestScore = score; best = [i, j]; }
+    }
+  }
+  return best;
+}
+
+/** Distanza al quadrato tra due celle */
+export const distance = (a: number, b: number) =>
+  (a % COLS - b % COLS) ** 2 + (Math.floor(a / COLS) - Math.floor(b / COLS)) ** 2;
+
+export function nearestEmpty(board: Cell[], from: number): number {
   let best = -1;
   let bestD = Infinity;
   board.forEach((cell, i) => {
     if (cell) return;
-    const d = (i % COLS - from % COLS) ** 2 + (Math.floor(i / COLS) - Math.floor(from / COLS)) ** 2;
+    const d = distance(i, from);
     if (d < bestD) { bestD = d; best = i; }
   });
   return best;
@@ -218,13 +247,18 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
       if (kind === 'move') {
         s.board[from] = s.board[to];
         s.board[to] = a;
-        events.push({ t: 'move' });
+        events.push({ t: 'move', from, to, glide: action.glide ?? false, swapped: s.board[from] !== null });
         return done();
       }
       const merged: Piece = { id: s.nextId++, kind: 'item', chain: a.chain, level: a.level + 1 };
       s.board[from] = null;
       s.board[to] = merged;
       events.push({ t: 'merge', index: to, id: merged.id, level: merged.level, chain: merged.chain });
+      const bonus = comboCoins(action.combo ?? 1);
+      if (bonus) {
+        s.coins += bonus;
+        events.push({ t: 'combo', index: to, count: action.combo ?? 1, coins: bonus });
+      }
       neighbours(to).forEach(unseal);
       return done();
     }
@@ -265,6 +299,7 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
       s.coins += order.coins;
       s.stars += order.stars;
       s.ordersDone += 1;
+      s.share += 1;
       events.push({ t: 'order', who: order.who }, { t: 'reward', coins: order.coins, stars: order.stars });
       // Ogni consegna spolvera una cella; la 2ª e la 4ª liberano i nuovi generatori
       const special = (s.ordersDone >= 2 && unlockGen('centralino')) || (s.ordersDone >= 4 && unlockGen('tv'));
@@ -276,6 +311,31 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
       const others = s.orders.filter((_, i) => i !== at);
       s.orders = [...s.orders];
       s.orders[at] = randomOrder(s, others, s.nextId++, rng);
+      return done();
+    }
+
+    case 'claimShare': {
+      if (s.share < SHARE_GOAL) return same;
+      s.share -= SHARE_GOAL;
+      s.energy += BUSTA_ENERGY;
+      s.coins += BUSTA_COINS;
+      events.push({ t: 'busta', energy: BUSTA_ENERGY, coins: BUSTA_COINS });
+      return done();
+    }
+
+    case 'flash': {
+      // Metà delle volte energia, altrimenti un oggetto utile: se possibile di una catena richiesta
+      if (s.board[action.index] !== null || rng() < 0.5) {
+        s.energy += FLASH_ENERGY;
+        events.push({ t: 'flash', index: action.index, energy: FLASH_ENERGY, piece: null });
+        return done();
+      }
+      const open = unlockedChains(s.board);
+      const useful = s.orders.flatMap((o) => o.wants.map((w) => w.chain)).filter((c) => open.includes(c));
+      const piece: Piece = { id: s.nextId++, kind: 'item', chain: pick(useful.length ? useful : open, rng), level: rng() < 0.5 ? 1 : 2 };
+      s.board = [...s.board];
+      s.board[action.index] = piece;
+      events.push({ t: 'flash', index: action.index, energy: 0, piece });
       return done();
     }
 

@@ -49,6 +49,8 @@ export interface GameState {
   /** Numero di capitoli completati (0..7) */
   chapter: number;
   specials: number;
+  /** Ordini consegnati nel ciclo della barra "Share della Puntata" */
+  share: number;
   style: Record<Style, number>;
   sound: boolean;
   onboarded: boolean;
@@ -56,10 +58,13 @@ export interface GameState {
 
 export type Action =
   | { type: 'tick' }
-  | { type: 'drop'; from: number; to: number }
+  /** glide: spostamento a tocco, il pezzo scivola dalla vecchia cella. combo: merge consecutivi, incluso questo */
+  | { type: 'drop'; from: number; to: number; glide?: boolean; combo?: number }
   | { type: 'generate'; index: number }
   | { type: 'sell'; index: number }
   | { type: 'deliver'; orderId: number }
+  | { type: 'claimShare' }
+  | { type: 'flash'; index: number }
   | { type: 'buyEnergy' }
   | { type: 'openChest' }
   | { type: 'upgrade'; id: StudioId }
@@ -71,7 +76,10 @@ export type Action =
 
 export type GameEvent =
   | { t: 'merge'; index: number; id: number; level: number; chain: ChainId }
-  | { t: 'move' }
+  | { t: 'combo'; index: number; count: number; coins: number }
+  | { t: 'move'; from: number; to: number; glide: boolean; swapped: boolean }
+  | { t: 'flash'; index: number; energy: number; piece: Piece | null }
+  | { t: 'busta'; energy: number; coins: number }
   | { t: 'spawn'; from: number; to: number; level: number }
   | { t: 'unseal'; index: number; piece: Piece }
   | { t: 'reward'; coins: number; stars: number }

@@ -19,6 +19,9 @@ interface Props {
   onClose: () => void;
 }
 
+/** Durata del sottopancia, uscita compresa */
+const INTRO_MS = 2900;
+
 const nameOf = (who: Speaker) =>
   who === 'telefono' ? 'Chiamata in diretta' : who === 'narratore' ? 'In redazione' : who === 'maschera' ? 'Ospite mascherato' : CHARS[who].name;
 const colorOf = (who: Speaker) =>
@@ -31,10 +34,15 @@ export function DialogueScene({ heading, title, lines, style, result, onDone, on
   const [at, setAt] = useState(0);
   const [picks, setPicks] = useState<Style[]>([]);
   const [ended, setEnded] = useState(false);
+  const [intro, setIntro] = useState(true);
   const box = useRef<HTMLDivElement>(null);
   const line = queue[at];
 
   useEffect(() => { box.current?.focus(); }, []);
+  useEffect(() => {
+    const t = setTimeout(() => setIntro(false), INTRO_MS);
+    return () => clearTimeout(t);
+  }, []);
   useEffect(() => { if (line.who === 'telefono' && !ended) sfx.ring(); }, [line, ended]);
 
   const finish = () => { if (result) setEnded(true); else onDone([]); };
@@ -74,6 +82,8 @@ export function DialogueScene({ heading, title, lines, style, result, onDone, on
         {!ended && <button className="btn small navy" onClick={finish}>{result ? 'Salta' : 'Chiudi'}</button>}
       </header>
 
+      {intro && !ended && <div className="lower-third"><b><i />IN DIRETTA DA STUDIO 3</b><span>{heading}: {title}</span></div>}
+
       {ended && result ? (
         <div className="result">
           {result.finale && <p className="finale">Caso chiuso! Le Puntate Speciali sono sbloccate.</p>}
@@ -88,9 +98,15 @@ export function DialogueScene({ heading, title, lines, style, result, onDone, on
       ) : (
         <div className="scene-play" onClick={next}>
           <div className="cast">
-            {actors.map((a) => (
-              <div key={a.who} className={`actor${a.who === line.who ? ' talking' : ''}`}>{isFace(a.who) && <Portrait who={a.who as Exclude<Speaker, 'telefono' | 'narratore'>} mood={a.mood} />}</div>
-            ))}
+            {actors.map((a) => {
+              const talking = a.who === line.who;
+              // La chiave cambia a ogni battuta: il ritratto di chi parla rifà il suo saltello
+              return (
+                <div key={a.who} className={`actor${talking ? ' talking' : ''}`}>
+                  <div key={talking ? at : 'idle'} className={talking ? 'talk-pop' : undefined}>{isFace(a.who) && <Portrait who={a.who as Exclude<Speaker, 'telefono' | 'narratore'>} mood={a.mood} />}</div>
+                </div>
+              );
+            })}
             {line.who === 'telefono' && <div className="live-call" key={at}><span className="live"><i />IN DIRETTA</span><PhoneIcon /></div>}
           </div>
           <div className={`bubble ${line.who}`} key={at} aria-live="polite">

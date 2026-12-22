@@ -67,3 +67,17 @@
 .link { text-decoration: underline; min-height: 42px; font-weight: 700; }
 @keyframes drop { from { transform: translateY(-20px); opacity: 0; } }
 @keyframes float-up { 0% { transform: scale(.4); opacity: 0; } 18% { transform: scale(1.15); opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(-90px); opacity: 0; } }
+
+/* Icone in volo verso contatori e ordini */
+.flyer { position: absolute; left: 0; top: 0; width: 26px; height: 26px; will-change: transform; }
+.flyer .ui-svg { display: block; width: 100%; height: 100%; }
+.flyer.item { width: 46px; height: 46px; }
+
+/* Busta della Regia */
+.busta { display: grid; justify-items: center; gap: 12px; text-align: center; font-size: .92rem; line-height: 1.35; }
+.busta-art { position: relative; width: 116px; height: 104px; display: grid; place-items: center; animation: busta-in .7s cubic-bezier(.3, 1.5, .5, 1); }
+.busta-art::before { content: ''; position: absolute; inset: -22px; border-radius: 50%; background: radial-gradient(#ffe48f, #ffd34d66 45%, transparent 70%); animation: pulse 1.6s infinite; }
+.busta-art .ui-svg { position: relative; width: 104px; height: 104px; }
+.busta-prize { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; font-weight: 900; }
+.busta-prize .ui-svg { width: 26px; height: 26px; margin-right: 3px; }
+@keyframes busta-in { from { transform: translateY(-60px) rotate(-25deg) scale(.4); opacity: 0; } }

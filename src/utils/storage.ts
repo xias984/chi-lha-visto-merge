@@ -51,7 +51,9 @@ export function parseSave(json: string): GameState | null {
   if (!isObj(studio) || !STUDIO.every((i) => isInt(studio[i.id as StudioId], 0, i.stages.length))) return null;
   if (!isObj(style) || !isInt(style.intuito) || !isInt(style.ironia)) return null;
   if (typeof d.sound !== 'boolean' || typeof d.onboarded !== 'boolean') return null;
-  return d as unknown as GameState;
+  // Campo aggiunto dopo la prima versione: nei salvataggi precedenti manca
+  const share = isInt(d.share, 0, 99) ? d.share : 0;
+  return { ...(d as unknown as GameState), share };
 }
 
 export function loadGame(): GameState {
@@ -71,6 +73,25 @@ export function saveGame(state: GameState): void {
   } catch {
     // Spazio esaurito o storage bloccato: la partita continua in memoria
   }
+}
+
+const SAVE_DELAY = 350;
+let pending: GameState | null = null;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+/** Scrive subito l'eventuale salvataggio in attesa. */
+export function flushSave(): void {
+  clearTimeout(timer);
+  if (!pending) return;
+  saveGame(pending);
+  pending = null;
+}
+
+/** Salvataggio rimandato: una raffica di mosse produce una sola scrittura. */
+export function queueSave(state: GameState): void {
+  pending = state;
+  clearTimeout(timer);
+  timer = setTimeout(flushSave, SAVE_DELAY);
 }
 
 export function downloadSave(state: GameState): void {
