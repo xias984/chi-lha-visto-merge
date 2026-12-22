@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { TabId } from '../types';
 import { useGame } from '../hooks/useGame';
 import { CHAPTERS, specialCost } from '../data/story';
-import { STUDIO } from '../data/studio';
+import { canUpgrade } from '../data/scenarios';
 import { matchOrder } from '../utils/engine';
 import { sfx } from '../utils/sound';
 import { TabIndagine, TabRedazione, TabStudio } from './icons/UiIcons';
@@ -12,7 +12,7 @@ export function BottomNav({ tab, onChange }: { tab: TabId; onChange: (t: TabId) 
   const storyCost = CHAPTERS[state.chapter]?.cost ?? specialCost(state.specials);
   const tabs: { id: TabId; label: string; icon: ReactNode; alert: boolean }[] = [
     { id: 'redazione', label: 'Redazione', icon: <TabRedazione />, alert: state.orders.some((o) => !matchOrder(state.board, o).includes(-1)) },
-    { id: 'studio', label: 'Studio TV', icon: <TabStudio />, alert: STUDIO.some((i) => { const n = i.stages[state.studio[i.id]]; return n !== undefined && n.cost <= state.coins; }) },
+    { id: 'studio', label: 'Studio TV', icon: <TabStudio />, alert: canUpgrade(state) },
     { id: 'indagine', label: 'Indagine', icon: <TabIndagine />, alert: state.stars >= storyCost },
   ];
   return (

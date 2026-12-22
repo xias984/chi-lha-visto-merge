@@ -1,7 +1,7 @@
 import type { Action, Cell, ChainId, GameEvent, GameState, Order, Piece, Style, Want } from '../types';
 import { MAX_LEVEL, SELL_VALUE, CHAIN_IDS } from '../data/items';
 import { CHAR_IDS } from '../data/characters';
-import { STAGE_STARS, STAGE_XP, STUDIO } from '../data/studio';
+import { isUnlocked, SCENARIOS, stageOf } from '../data/scenarios';
 import { CHAPTERS, specialCost, specialReward } from '../data/story';
 
 export const COLS = 6;
@@ -63,6 +63,7 @@ export function newGame(now: number): GameState {
     version: 1, board, orders, nextId: id,
     energy: MAX_ENERGY, energyTs: now, chests: 1, coins: 20, stars: 0, xp: 0, level: 1, ordersDone: 0,
     studio: { scrivania: 0, schermo: 0, bacheca: 0, centralino: 0, luci: 0, caffe: 0, satellite: 0 },
+    piazza: { inviato: 0, telecamera: 0, fari: 0, furgone: 0, bar: 0, edicola: 0, balconi: 0 }, piazzaSeen: false, scenario: 'studio',
     chapter: 0, specials: 0, share: 0, style: { intuito: 0, ironia: 0 }, sound: true, onboarded: false,
   };
 }
@@ -354,18 +355,31 @@ export function apply(prev: GameState, action: Action, now: number, rng: Rng = M
     }
 
     case 'upgrade': {
-      const item = STUDIO.find((i) => i.id === action.id);
-      const stage = s.studio[action.id];
-      const next = item?.stages[stage];
-      if (!next) return same;
+      const { scenario, id } = action;
+      const { items, stars, xp } = SCENARIOS[scenario];
+      const stage = stageOf(s, scenario, id);
+      const next = items.find((i) => i.id === id)?.stages[stage];
+      if (!next || !isUnlocked(s, scenario)) return same;
       if (s.coins < next.cost) { events.push({ t: 'nocoins' }); return same; }
       s.coins -= next.cost;
-      s.stars += STAGE_STARS[stage];
-      s.studio = { ...s.studio, [action.id]: stage + 1 };
-      events.push({ t: 'upgrade', id: action.id, stage: stage + 1 }, { t: 'reward', coins: 0, stars: STAGE_STARS[stage] });
-      addXp(STAGE_XP[stage]);
+      s.stars += stars[stage];
+      if (scenario === 'studio') s.studio = { ...s.studio, [id]: stage + 1 };
+      else s.piazza = { ...s.piazza, [id]: stage + 1 };
+      events.push({ t: 'upgrade', scenario, id, stage: stage + 1 }, { t: 'reward', coins: 0, stars: stars[stage] });
+      addXp(xp[stage]);
       return done();
     }
+
+    case 'scenario':
+      if (s.scenario === action.id || !isUnlocked(s, action.id)) return same;
+      s.scenario = action.id;
+      return done();
+
+    case 'piazzaSeen':
+      if (s.piazzaSeen || !isUnlocked(s, 'piazza')) return same;
+      s.piazzaSeen = true;
+      events.push({ t: 'newScenario' });
+      return done();
 
     case 'chapter': {
       const ch = CHAPTERS[action.index];

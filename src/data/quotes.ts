@@ -13,6 +13,12 @@ export const QUOTES = {
     'Beppe, mi togli la musica? Sento ancora il trapano.',
     'Andiamo in pubblicità e poi torniamo: la vernice è fresca.',
   ],
+  upgradePiazza: [
+    'Regia, mandiamo il contributo! La piazza è uno spettacolo.',
+    'Marco, resta in linea! E saluta la signora del secondo piano.',
+    'Chi sa, parli! Uno alla volta, però: siamo in piazza.',
+    'Andiamo in pubblicità e poi torniamo: c’è la fila al bar.',
+  ],
   story: [
     'Noi non molliamo! Si continua a indagare.',
     'Facciamo il punto della situazione: siamo stati bravi.',

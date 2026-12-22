@@ -1,8 +1,10 @@
-import type { Cell, GameState, Order, StudioId } from '../types';
+import type { Cell, GameState, Order, PiazzaId, StudioId } from '../types';
 import { CHAIN_IDS, MAX_LEVEL } from '../data/items';
 import { CHAR_IDS } from '../data/characters';
 import { CHAPTERS } from '../data/story';
 import { STUDIO } from '../data/studio';
+import { PIAZZA } from '../data/piazza';
+import { isUnlocked } from '../data/scenarios';
 import { newGame, SIZE } from './engine';
 
 const KEY = 'chi-lha-visto-merge:save';
@@ -51,9 +53,16 @@ export function parseSave(json: string): GameState | null {
   if (!isObj(studio) || !STUDIO.every((i) => isInt(studio[i.id as StudioId], 0, i.stages.length))) return null;
   if (!isObj(style) || !isInt(style.intuito) || !isInt(style.ironia)) return null;
   if (typeof d.sound !== 'boolean' || typeof d.onboarded !== 'boolean') return null;
-  // Campo aggiunto dopo la prima versione: nei salvataggi precedenti manca
+  // Campi aggiunti dopo la prima versione: nei salvataggi precedenti mancano e partono dal valore iniziale
   const share = isInt(d.share, 0, 99) ? d.share : 0;
-  return { ...(d as unknown as GameState), share };
+  const saved = isObj(d.piazza) ? d.piazza : {};
+  const piazza = Object.fromEntries(PIAZZA.map((i) => {
+    const stage = saved[i.id];
+    return [i.id, isInt(stage, 0, i.stages.length) ? stage : 0];
+  })) as Record<PiazzaId, number>;
+  const state: GameState = { ...(d as unknown as GameState), share, piazza, piazzaSeen: d.piazzaSeen === true, scenario: 'studio' };
+  if (d.scenario === 'piazza' && isUnlocked(state, 'piazza')) state.scenario = 'piazza';
+  return state;
 }
 
 export function loadGame(): GameState {

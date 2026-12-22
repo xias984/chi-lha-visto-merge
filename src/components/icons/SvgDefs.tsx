@@ -13,6 +13,11 @@ const V: [string, string, string][] = [
   ['folder', '#ffd873', '#e5a02d'],
   ['screen', '#8fe6ff', '#2a7fd0'],
   ['orange', '#ffc06a', '#e87a2c'],
+  ['terra', '#dd8560', '#a9503a'],
+  ['ochre', '#f0bf6c', '#c48238'],
+  ['rose', '#d9808a', '#a14f66'],
+  ['lit', '#fff2b0', '#ffb84d'],
+  ['shutter', '#5fae8c', '#2c7560'],
 ];
 
 /** Gradienti condivisi da tutte le illustrazioni: montato una sola volta in App. */

@@ -3,7 +3,7 @@ import type { Action, Cell, ChainId, CharId, GameEvent, GameState } from '../typ
 import { CHAINS } from '../data/items';
 import { CHARS } from '../data/characters';
 import { QUOTES, rotate } from '../data/quotes';
-import { STUDIO } from '../data/studio';
+import { isUnlocked, SCENARIOS } from '../data/scenarios';
 import { apply, distance, nearestEmpty } from '../utils/engine';
 import { cellPoint, counterPoint, reducedMotion, type CounterId, type Point } from '../utils/motion';
 import { flushSave, loadGame, queueSave } from '../utils/storage';
@@ -193,12 +193,19 @@ export function useGameStore() {
       case 'levelup': sfx.fanfare(); flyReward('coins', e.coins); toast(`Redazione al livello ${e.level}! +${e.coins} monete e un Cofanetto Energia`, 'gold'); break;
       case 'upgrade': {
         sfx.fanfare();
-        const stage = STUDIO.find((i) => i.id === e.id)?.stages[e.stage - 1];
+        const stage = SCENARIOS[e.scenario].items.find((i) => i.id === e.id)?.stages[e.stage - 1];
         if (stage) say(stage.who, stage.quip);
         // Arriva dopo il flash, altrimenti copre la scena dello studio
-        setTimeout(() => toast(rotate(QUOTES.upgrade), 'info', 'federica'), 1000);
+        setTimeout(() => toast(rotate(e.scenario === 'piazza' ? QUOTES.upgradePiazza : QUOTES.upgrade), 'info', 'federica'), 1000);
         break;
       }
+      case 'newScenario':
+        // Lascia finire flash e fanfara dell'ultimo potenziamento di Studio 3
+        setTimeout(() => {
+          sfx.fanfare();
+          toast('Nuovo scenario: Piazza di Sera! Ti aspetta nella scheda Studio TV', 'gold', 'marco');
+        }, 900);
+        break;
       case 'story': sfx.fanfare(); toast(rotate(QUOTES.story), 'info', 'federica'); break;
       case 'energy': sfx.coin(); reward('energy', e.amount, at); toast(rotate(QUOTES.energy), 'info', 'federica'); break;
       case 'full': sfx.error(); toast(rotate(QUOTES.full), 'warn', 'federica'); break;
@@ -260,6 +267,10 @@ export function useGameStore() {
       flushSave();
     };
   }, [dispatch]);
+
+  // Vale per l'ultimo potenziamento, per i vecchi salvataggi già completi e per quelli importati
+  const celebrate = isUnlocked(state, 'piazza') && !state.piazzaSeen;
+  useEffect(() => { if (celebrate) dispatch({ type: 'piazzaSeen' }); }, [celebrate, dispatch]);
 
   const dismissQuip = useCallback(() => setQuip(null), []);
 

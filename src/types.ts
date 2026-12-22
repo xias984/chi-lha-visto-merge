@@ -3,6 +3,9 @@ export type CharId = 'federica' | 'marco' | 'paola' | 'beppe' | 'gino';
 export type Mood = 'neutral' | 'happy' | 'surprised' | 'suspicious';
 export type Style = 'intuito' | 'ironia';
 export type StudioId = 'scrivania' | 'schermo' | 'bacheca' | 'centralino' | 'luci' | 'caffe' | 'satellite';
+export type PiazzaId = 'inviato' | 'telecamera' | 'fari' | 'furgone' | 'bar' | 'edicola' | 'balconi';
+export type ScenarioId = 'studio' | 'piazza';
+export type UpgradeId = StudioId | PiazzaId;
 export type TabId = 'redazione' | 'studio' | 'indagine';
 
 export interface Piece {
@@ -46,6 +49,12 @@ export interface GameState {
   level: number;
   ordersDone: number;
   studio: Record<StudioId, number>;
+  /** Stadi dello scenario 2, "Collegamento in Piazza di Sera" */
+  piazza: Record<PiazzaId, number>;
+  /** Lo sblocco di Piazza di Sera è già stato festeggiato */
+  piazzaSeen: boolean;
+  /** Scenario mostrato nella scheda Studio TV */
+  scenario: ScenarioId;
   /** Numero di capitoli completati (0..7) */
   chapter: number;
   specials: number;
@@ -67,7 +76,9 @@ export type Action =
   | { type: 'flash'; index: number }
   | { type: 'buyEnergy' }
   | { type: 'openChest' }
-  | { type: 'upgrade'; id: StudioId }
+  | { type: 'upgrade'; scenario: ScenarioId; id: UpgradeId }
+  | { type: 'scenario'; id: ScenarioId }
+  | { type: 'piazzaSeen' }
   | { type: 'chapter'; index: number; picks: Style[] }
   | { type: 'special'; index: number; picks: Style[] }
   | { type: 'sound'; on: boolean }
@@ -86,7 +97,8 @@ export type GameEvent =
   | { t: 'sell'; coins: number }
   | { t: 'order'; who: CharId }
   | { t: 'levelup'; level: number; coins: number }
-  | { t: 'upgrade'; id: StudioId; stage: number }
+  | { t: 'upgrade'; scenario: ScenarioId; id: UpgradeId; stage: number }
+  | { t: 'newScenario' }
   | { t: 'story' }
   | { t: 'energy'; amount: number }
   | { t: 'full' }

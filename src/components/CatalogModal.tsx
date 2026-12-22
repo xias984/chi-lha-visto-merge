@@ -14,7 +14,7 @@ const RULES: [string, string][] = [
   ['Share della Puntata', 'Ogni 4 ordini consegnati arriva la Busta della Regia, con Energia e Monete.'],
   ['Spolvera', 'Le celle impolverate si liberano con un merge accanto o consegnando un ordine. Alcune nascondono generatori!'],
   ['Fai spazio', 'Griglia piena? Seleziona un oggetto di livello 2 o più e vendilo.'],
-  ['Potenzia', 'Con le Monete Audience migliori lo Studio TV e guadagni altre Stelle Indizio.'],
+  ['Potenzia', 'Con le Monete Audience migliori lo Studio TV e guadagni altre Stelle Indizio. Completato Studio 3, si apre Piazza di Sera.'],
   ['Indaga', 'Con le Stelle Indizio sblocchi i sette capitoli del mistero, e poi le Puntate Speciali.'],
 ];
 

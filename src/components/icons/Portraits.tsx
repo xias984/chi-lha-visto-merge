@@ -81,7 +81,8 @@ function Federica({ mood }: { mood: Mood }) {
   );
 }
 
-function Marco({ mood }: { mood: Mood }) {
+/** L'inviato, usato anche nella scena di Piazza di Sera */
+export function Marco({ mood }: { mood: Mood }) {
   return (
     <>
       <path d="M10 124q0-32 32-38h36q32 6 32 38z" fill="#e0b56c" {...O} />

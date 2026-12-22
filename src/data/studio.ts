@@ -1,4 +1,4 @@
-import type { CharId, StudioId } from '../types';
+import type { CharId, StudioId, UpgradeId } from '../types';
 
 export interface Stage {
   name: string;
@@ -6,8 +6,8 @@ export interface Stage {
   quip: string;
   who: CharId;
 }
-export interface StudioItem {
-  id: StudioId;
+export interface UpgradeItem<Id extends UpgradeId = UpgradeId> {
+  id: Id;
   name: string;
   before: string;
   stages: Stage[];
@@ -16,7 +16,7 @@ export interface StudioItem {
 export const STAGE_STARS = [1, 2, 3];
 export const STAGE_XP = [20, 40, 70];
 
-export const STUDIO: StudioItem[] = [
+export const STUDIO: UpgradeItem<StudioId>[] = [
   {
     id: 'scrivania', name: 'Scrivania della Sciarelli', before: 'Un tavolino da campeggio',
     stages: [

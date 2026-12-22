@@ -1,22 +1,9 @@
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { StudioId } from '../../types';
 import { STUDIO } from '../../data/studio';
 import { INK, L, O, Shine, Star, Steam, g } from './shared';
 import { FedericaArt } from './Portraits';
-
-/** Vapore che sale e svanisce, più lento di quello della macchina del caffè */
-const Vapor = ({ x, y }: { x: number; y: number }) => (
-  <g className="vapor" fill="none" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" pointerEvents="none">
-    <path d={`M${x - 3} ${y}q-3-3 0-6t0-5`} /><path d={`M${x + 3} ${y}q-3-3 0-6t0-5`} /><path d={`M${x} ${y - 2}q3-3 0-6t0-5`} />
-  </g>
-);
-
-/** Linea di segnale che scorre dentro un monitor */
-const Wave = ({ x, y, w, h, color = '#7dff9d' }: { x: number; y: number; w: number; h: number; color?: string }) => (
-  <svg x={x} y={y} width={w} height={h} viewBox={`0 0 ${w} 14`} preserveAspectRatio="none" overflow="hidden" pointerEvents="none">
-    <path className="wave" d={`M0 7${'h4l2-4 3 9 3-11 3 8 2-2h7'.repeat(Math.ceil(w / 24) + 1)}`} fill="none" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
-  </svg>
-);
+import { Burst, Hotspot, Vapor, Wave, type Box } from './sceneParts';
 
 type Art = (stage: number) => ReactNode;
 
@@ -173,7 +160,7 @@ const Scrivania: Art = (s) => {
   );
 };
 
-const HIT: Record<StudioId, [number, number, number, number]> = {
+const HIT: Record<StudioId, Box> = {
   luci: [0, 0, 360, 32], schermo: [104, 38, 152, 82], bacheca: [8, 44, 88, 82], satellite: [264, 38, 86, 74],
   centralino: [4, 146, 100, 86], caffe: [258, 130, 98, 98], scrivania: [106, 180, 148, 74],
 };
@@ -187,21 +174,9 @@ interface Props {
 }
 
 export function StudioScene({ studio, selected, onSelect, burst }: Props) {
-  const hot = (id: StudioId, art: ReactNode) => {
-    const info = STUDIO.find((i) => i.id === id);
-    const [x, y, w, h] = HIT[id];
-    return (
-      <g
-        role="button" tabIndex={0} className="hot" aria-pressed={selected === id}
-        aria-label={`${info?.name}, stadio ${studio[id]} di 3`}
-        onClick={() => onSelect(id)}
-        onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(id); } }}
-      >
-        <g key={studio[id]} className="stage-in">{art}</g>
-        <rect x={x} y={y} width={w} height={h} rx="10" className={`hot-box${selected === id ? ' on' : ''}`} />
-      </g>
-    );
-  };
+  const hot = (id: StudioId, art: ReactNode) => (
+    <Hotspot id={id} name={STUDIO.find((i) => i.id === id)?.name} stage={studio[id]} box={HIT[id]} on={selected === id} onSelect={onSelect}>{art}</Hotspot>
+  );
   const cup = [[208.5, 186], [218, 183], [230.5, 181], [230.5, 181]][studio.scrivania];
   const total = Object.values(studio).reduce((a, b) => a + b, 0);
   return (
@@ -226,19 +201,7 @@ export function StudioScene({ studio, selected, onSelect, burst }: Props) {
       <Vapor x={cup[0]} y={cup[1]} />{studio.caffe === 0 && <Vapor x={308} y={189} />}
       {hot('luci', Luci(studio.luci))}
       {studio.luci >= 2 && <g onClick={() => onSelect('luci')} className="hot"><Camera stage={studio.luci} /></g>}
-      {burst && (() => {
-        const [x, y, w, h] = HIT[burst.id];
-        return (
-          <g key={burst.key} pointerEvents="none">
-            <rect width="360" height="300" fill="#fffbe6" className="bulb" opacity="0" />
-            <g transform={`translate(${x + w / 2} ${y + h / 2})`}>
-              {Array.from({ length: 12 }, (_, i) => (
-                <g key={i} className="party" style={{ '--a': `${i * 30}deg`, '--r': `${i % 2 ? -62 : -92}px` } as CSSProperties}><Star x={0} y={0} r={i % 2 ? 7 : 10} fill={i % 3 ? g('gold') : g('teal')} /></g>
-              ))}
-            </g>
-          </g>
-        );
-      })()}
+      {burst && <Burst key={burst.key} box={HIT[burst.id]} />}
     </svg>
   );
 }
